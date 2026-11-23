@@ -39,3 +39,8 @@ REDIS_URL="" # by default it use 'redis://localhost:6379'
 # Set BIM_FILE_CACHE_MAXAGE=0 (or remove it) to disable caching.
 BIM_FILE_CACHE_MAXAGE=31536000
 # BIM_FILE_CACHE_IMMUTABLE=1   # default on when a max-age is set; set to 0 to drop `immutable`
+
+
+#MONITORING
+ENABLE_MONITORING_API="true" # agent_monitoring api route will be enabled if it's value is 1 or true, else it will be disabled
+MONITORING_AGENT_CONFIG_PATH="/etc/Organs/Monitoring/Test Agent Auth" # Path of monitoring agent config file
