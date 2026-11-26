@@ -1,10 +1,7 @@
 import * as express from "express";
-import { AuthentificationService, TokenService, UserListService } from "../../services";
+import { AuthentificationService, UserListService } from "../../services";
 import { HTTP_CODES } from "../../constant";
-import * as globalCache from "global-cache";
-import { v4 as uuidv4 } from "uuid";
-import appProfileController from "../../controllers/appProfile.controller";
-import SpinalRedisMiddleware from "../../middlewares/SpinalRedisMiddleware";
+import { setSessionCookie } from "../../security/session";
 
 export async function useLoginProxy(app: express.Application) {
 	app.get("/login", async (req: express.Request, res: express.Response, next: express.NextFunction) => {
@@ -48,48 +45,13 @@ export async function useLoginProxy(app: express.Application) {
 			const data = typeof req.body.data === "string" ? JSON.parse(req.body.data) : req.body.data;
 			const formatData = await UserListService.getInstance().getUserDataFormatted(data, null, true);
 
-			const profileId = formatData.profile.userProfileBosConfigId || data.profile.profileId;
 			const token = formatData.token;
-			const user = Buffer.from(JSON.stringify(formatData.userInfo)).toString("base64");
-
 			const vue_client_uri = process.env.VUE_CLIENT_URI;
-
-			/**
-			 * Sending cookies doesn't work when the client and server are on different origins.
-			 * I implemented this temporary method.
-			 */
-			const cookiesId = uuidv4();
-			const dataToCache = { uri: vue_client_uri, profileId, token, user };
-
-			const redisCache = SpinalRedisMiddleware.getInstance();
-
-			// Store the data in Redis with an expiration time of 30 seconds
-			if (redisCache.isEnabled()) {
-				redisCache.set(cookiesId, dataToCache, { expiration: { type: "EX", value: 30 } }); //store data for 30seconds
-			} else {
-				TokenService.getInstance().addTokenToCache(cookiesId, dataToCache);
-			}
+			setSessionCookie(req, res, token, formatData.expieredToken);
 
 			let endpoint = vue_client_uri!.endsWith("/") ? "login" : "/login";
+			return res.redirect(vue_client_uri + endpoint);
 
-			return res.redirect(`${vue_client_uri + endpoint}?ref=${cookiesId}`);
-
-			/**
-			 * found a way to send cookies with a redirect, but it doesn't work in all browsers
-			 */
-			// const options: express.CookieOptions = {
-			//     httpOnly: true,
-			//     secure: false,
-			//     sameSite: 'none',
-			// }
-
-			// res.cookie("profileId", profileId, options);
-			// res.cookie("token", token, options);
-			// res.cookie("user", user, options);
-
-			// console.log(res.getHeaders());
-
-			// return res.redirect(`${vue_client_uri}?ref=${cookiesId}`);
 		} catch (error: Error | any) {
 			console.error(error.message);
 			res.status(HTTP_CODES.INTERNAL_ERROR).send({ status: HTTP_CODES.INTERNAL_ERROR, message: error.message });
@@ -97,24 +59,6 @@ export async function useLoginProxy(app: express.Application) {
 	});
 
 	app.get("/getTokenByRef/:ref", async (req: express.Request, res: express.Response, next: express.NextFunction) => {
-		const cookiesId = req.params.ref;
-
-		if (!cookiesId) return res.status(HTTP_CODES.BAD_REQUEST).send({ status: HTTP_CODES.BAD_REQUEST, message: "No id provided" });
-
-		let dataFromRedis = await SpinalRedisMiddleware.getInstance().get(cookiesId);
-
-		if (dataFromRedis) {
-			await SpinalRedisMiddleware.getInstance().delete(cookiesId);
-
-			return res.status(HTTP_CODES.OK).send(dataFromRedis);
-		}
-
-		const dataFromGraph = TokenService.getInstance().getTokenFromCache(cookiesId); // Retrieve the data from the cache using the cookiesId
-
-		if (!dataFromGraph) return res.status(HTTP_CODES.NOT_FOUND).send({ status: HTTP_CODES.NOT_FOUND, message: "No found" });
-
-		await TokenService.getInstance().deleteTokenFromCache(cookiesId);
-
-		return res.status(HTTP_CODES.OK).send(dataFromGraph);
+		return res.status(HTTP_CODES.GONE).send({ status: HTTP_CODES.GONE, message: "Token references are no longer supported" });
 	});
 }

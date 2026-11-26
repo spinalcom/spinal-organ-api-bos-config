@@ -127,6 +127,7 @@ export declare enum HTTP_CODES {
     FORBIDDEN = 403,
     NOT_FOUND = 404,
     CONFLICT = 409,
+    GONE = 410,
     INTERNAL_ERROR = 500,
     REDIRECT = 302
 }

@@ -160,7 +160,7 @@ test("the login page escapes what it echoes", async () => {
 	assert.doesNotMatch(await page.text(), /<script>/);
 });
 
-test("the Swagger UI pages are authorized with the token of the login", async (t) => {
+test("the Swagger UI pages never expose the token to JavaScript", async (t) => {
 	// the real swagger-ui-express, mounted like the documentation routes are
 	const app = express();
 	useDocsAuth(app, {
@@ -182,12 +182,9 @@ test("the Swagger UI pages are authorized with the token of the login", async (t
 		const page = await fetch(`${url}${route}/`, { headers });
 		const html = await page.text();
 		assert.equal(page.status, 200, route);
-		assert.equal(page.headers.get("cache-control"), "no-store", route);
+		assert.equal(page.headers.get("cache-control"), "private, no-cache", route);
 		assert.match(html, /swagger-ui-init\.js/, route);
-		assert.match(html, /ui\.preauthorizeApiKey\(name, token\)/, route);
-		// the token is in the page, and can't close the script tag
-		assert.ok(html.includes('var token = "admin-\\"\\u003c/script>-token";'), route);
-		assert.equal(html.split("</script>").length, html.split("<script").length, route);
+		assert.doesNotMatch(html, /admin-|preauthorizeApiKey/, route);
 
 		// only the page gets the script, not the files it loads
 		const init = await fetch(`${url}${route}/swagger-ui-init.js`, { headers });

@@ -40,6 +40,7 @@ const AuthError_1 = require("../security/AuthError");
 class UserListService {
     static instance;
     context;
+    adminAuthenticationQueues = new Map();
     constructor() { }
     static getInstance() {
         if (!this.instance)
@@ -220,6 +221,7 @@ class UserListService {
             throw new AuthError_1.OtherError(constant_1.HTTP_CODES.FORBIDDEN, "Old password does not match");
         const newPasswordHashed = await (0, UserAuthUtils_1._hashPassword)(data.newPassword);
         await nodeElement.password.set(newPasswordHashed);
+        await this._resetAdminLoginFailures(nodeElement);
         // save new
         fileLog(JSON.stringify({ username: data.username, password: data.newPassword, message: "Password updated successfully" }), path.resolve(__dirname, "../../.admin.log"));
         return { code: constant_1.HTTP_CODES.OK, data: "Password updated successfully" };
@@ -248,12 +250,67 @@ class UserListService {
         const adminNodeFound = await this.getAdminUser(user.userName);
         if (!adminNodeFound)
             return { code: constant_1.HTTP_CODES.UNAUTHORIZED, data: "bad username and/or password", isAdmin: false };
-        const nodeElement = await adminNodeFound.getElement(true);
-        const passwordMatch = await (0, UserAuthUtils_1._comparePassword)(user.password, nodeElement.password.get());
-        if (!passwordMatch)
-            return { code: constant_1.HTTP_CODES.UNAUTHORIZED, data: "bad username and/or password", isAdmin: true };
-        const tokenpayload = await token_service_1.TokenService.getInstance().generateTokenForAdmin(adminNodeFound);
-        return { code: constant_1.HTTP_CODES.OK, data: tokenpayload, isAdmin: true };
+        return this._serializeAdminAuthentication(adminNodeFound, async () => {
+            const nodeElement = await adminNodeFound.getElement(true);
+            const now = Date.now();
+            const lockedUntil = this._getModelNumber(nodeElement, "lockedUntil");
+            if (lockedUntil > now) {
+                return { code: constant_1.HTTP_CODES.UNAUTHORIZED, data: "Admin account temporarily locked", isAdmin: true };
+            }
+            if (lockedUntil > 0)
+                await this._resetAdminLoginFailures(nodeElement);
+            const passwordMatch = await (0, UserAuthUtils_1._comparePassword)(user.password, nodeElement.password.get());
+            if (!passwordMatch) {
+                const failedAttempts = this._getModelNumber(nodeElement, "failedLoginAttempts") + 1;
+                const maxAttempts = this._getPositiveIntegerEnv("ADMIN_LOGIN_MAX_ATTEMPTS", 5);
+                if (failedAttempts >= maxAttempts) {
+                    const lockoutMs = this._getPositiveIntegerEnv("ADMIN_LOGIN_LOCKOUT_MS", 15 * 60 * 1000);
+                    await this._setModelNumber(nodeElement, "failedLoginAttempts", failedAttempts);
+                    await this._setModelNumber(nodeElement, "lockedUntil", now + lockoutMs);
+                    return { code: constant_1.HTTP_CODES.UNAUTHORIZED, data: "Admin account temporarily locked", isAdmin: true };
+                }
+                await this._setModelNumber(nodeElement, "failedLoginAttempts", failedAttempts);
+                return { code: constant_1.HTTP_CODES.UNAUTHORIZED, data: "bad username and/or password", isAdmin: true };
+            }
+            await this._resetAdminLoginFailures(nodeElement);
+            const tokenpayload = await token_service_1.TokenService.getInstance().generateTokenForAdmin(adminNodeFound);
+            return { code: constant_1.HTTP_CODES.OK, data: tokenpayload, isAdmin: true };
+        });
+    }
+    _getPositiveIntegerEnv(name, fallback) {
+        const value = Number(process.env[name]);
+        return Number.isSafeInteger(value) && value > 0 ? value : fallback;
+    }
+    _getModelNumber(model, attribute) {
+        const value = Number(model[attribute]?.get?.());
+        return Number.isFinite(value) && value > 0 ? value : 0;
+    }
+    async _setModelNumber(model, attribute, value) {
+        if (model[attribute]?.set)
+            await model[attribute].set(value);
+        else
+            model.mod_attr(attribute, value);
+    }
+    async _resetAdminLoginFailures(model) {
+        await this._setModelNumber(model, "failedLoginAttempts", 0);
+        await this._setModelNumber(model, "lockedUntil", 0);
+    }
+    async _serializeAdminAuthentication(adminNode, callback) {
+        const key = adminNode.getId().get();
+        const previous = this.adminAuthenticationQueues.get(key) || Promise.resolve();
+        let release;
+        const current = new Promise((resolve) => (release = resolve));
+        const queued = previous.then(() => current);
+        this.adminAuthenticationQueues.set(key, queued);
+        await previous;
+        try {
+            return await callback();
+        }
+        finally {
+            release();
+            if (this.adminAuthenticationQueues.get(key) === queued)
+                this.adminAuthenticationQueues.delete(key);
+        }
     }
     /**
      * Authenticates a user via the external authentication platform.

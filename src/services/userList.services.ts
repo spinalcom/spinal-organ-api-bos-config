@@ -41,6 +41,7 @@ import { OtherError } from "../security/AuthError";
 export class UserListService {
 	private static instance: UserListService;
 	public context: SpinalContext | undefined;
+	private adminAuthenticationQueues = new Map<string, Promise<void>>();
 
 	private constructor() {}
 
@@ -238,6 +239,7 @@ export class UserListService {
 
 		const newPasswordHashed = await _hashPassword(data.newPassword);
 		await nodeElement.password.set(newPasswordHashed);
+		await this._resetAdminLoginFailures(nodeElement);
 		// save new
 		fileLog(JSON.stringify({ username: data.username, password: data.newPassword, message: "Password updated successfully" }), path.resolve(__dirname, "../../.admin.log"));
 		return { code: HTTP_CODES.OK, data: "Password updated successfully" };
@@ -269,13 +271,74 @@ export class UserListService {
 
 		if (!adminNodeFound) return { code: HTTP_CODES.UNAUTHORIZED, data: "bad username and/or password", isAdmin: false };
 
-		const nodeElement = await adminNodeFound.getElement(true);
+		return this._serializeAdminAuthentication(adminNodeFound, async () => {
+			const nodeElement = await adminNodeFound.getElement(true);
+			const now = Date.now();
+			const lockedUntil = this._getModelNumber(nodeElement, "lockedUntil");
 
-		const passwordMatch = await _comparePassword(user.password, nodeElement.password.get());
-		if (!passwordMatch) return { code: HTTP_CODES.UNAUTHORIZED, data: "bad username and/or password", isAdmin: true };
+			if (lockedUntil > now) {
+				return { code: HTTP_CODES.UNAUTHORIZED, data: "Admin account temporarily locked", isAdmin: true };
+			}
 
-		const tokenpayload = await TokenService.getInstance().generateTokenForAdmin(adminNodeFound);
-		return { code: HTTP_CODES.OK, data: tokenpayload, isAdmin: true };
+			if (lockedUntil > 0) await this._resetAdminLoginFailures(nodeElement);
+
+			const passwordMatch = await _comparePassword(user.password, nodeElement.password.get());
+			if (!passwordMatch) {
+				const failedAttempts = this._getModelNumber(nodeElement, "failedLoginAttempts") + 1;
+				const maxAttempts = this._getPositiveIntegerEnv("ADMIN_LOGIN_MAX_ATTEMPTS", 5);
+
+				if (failedAttempts >= maxAttempts) {
+					const lockoutMs = this._getPositiveIntegerEnv("ADMIN_LOGIN_LOCKOUT_MS", 15 * 60 * 1000);
+					await this._setModelNumber(nodeElement, "failedLoginAttempts", failedAttempts);
+					await this._setModelNumber(nodeElement, "lockedUntil", now + lockoutMs);
+					return { code: HTTP_CODES.UNAUTHORIZED, data: "Admin account temporarily locked", isAdmin: true };
+				}
+
+				await this._setModelNumber(nodeElement, "failedLoginAttempts", failedAttempts);
+				return { code: HTTP_CODES.UNAUTHORIZED, data: "bad username and/or password", isAdmin: true };
+			}
+
+			await this._resetAdminLoginFailures(nodeElement);
+			const tokenpayload = await TokenService.getInstance().generateTokenForAdmin(adminNodeFound);
+			return { code: HTTP_CODES.OK, data: tokenpayload, isAdmin: true };
+		});
+	}
+
+	private _getPositiveIntegerEnv(name: string, fallback: number): number {
+		const value = Number(process.env[name]);
+		return Number.isSafeInteger(value) && value > 0 ? value : fallback;
+	}
+
+	private _getModelNumber(model: any, attribute: string): number {
+		const value = Number(model[attribute]?.get?.());
+		return Number.isFinite(value) && value > 0 ? value : 0;
+	}
+
+	private async _setModelNumber(model: any, attribute: string, value: number): Promise<void> {
+		if (model[attribute]?.set) await model[attribute].set(value);
+		else model.mod_attr(attribute, value);
+	}
+
+	private async _resetAdminLoginFailures(model: any): Promise<void> {
+		await this._setModelNumber(model, "failedLoginAttempts", 0);
+		await this._setModelNumber(model, "lockedUntil", 0);
+	}
+
+	private async _serializeAdminAuthentication<T>(adminNode: SpinalNode, callback: () => Promise<T>): Promise<T> {
+		const key = adminNode.getId().get();
+		const previous = this.adminAuthenticationQueues.get(key) || Promise.resolve();
+		let release: () => void;
+		const current = new Promise<void>((resolve) => (release = resolve));
+		const queued = previous.then(() => current);
+		this.adminAuthenticationQueues.set(key, queued);
+
+		await previous;
+		try {
+			return await callback();
+		} finally {
+			release!();
+			if (this.adminAuthenticationQueues.get(key) === queued) this.adminAuthenticationQueues.delete(key);
+		}
 	}
 
 	/**

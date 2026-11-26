@@ -48,6 +48,7 @@ const docsAuth_1 = require("../security/docsAuth");
 const services_1 = require("../services");
 const adminProfile_service_1 = require("../services/adminProfile.service");
 const SpinalRedisMiddleware_1 = require("./SpinalRedisMiddleware");
+const session_1 = require("../security/session");
 const adminRoutes = Object.keys(swaggerJSON.paths);
 const swaggerOption = {
     swaggerOptions: {
@@ -198,7 +199,17 @@ function injectAdminRoutesIntoApiDocs(routeKeys = ["/api/v1/auth"]) {
     target.tags = [...Array.from(injectedTags, (name) => existingTags.find((tag) => tag.name === name) ?? source.tags?.find((tag) => tag.name === name) ?? { name }), ...existingTags.filter((tag) => !injectedTags.has(tag.name))];
 }
 function useApiMiddleWare(app) {
-    app.use(cors({ origin: "*", exposedHeaders: ["X-API-Version", "X-API-BOS-CONFIG-Version"] }));
+    const allowedOrigins = (0, session_1.allowedBrowserOrigins)();
+    app.use(cors({
+        credentials: true,
+        exposedHeaders: ["X-API-Version", "X-API-BOS-CONFIG-Version"],
+        origin(origin, callback) {
+            if (!origin || allowedOrigins.includes(origin.replace(/\/$/, "")))
+                return callback(null, true);
+            return callback(new Error("Origin not allowed by CORS"));
+        },
+    }));
+    app.use(session_1.sessionCsrfProtection);
     const bodyParserTicket = bodyParser.json({ limit: "500mb" });
     app.use((req, res, next) => {
         if (req.originalUrl === "/api/v1/node/convert_base_64" || req.originalUrl === "/api/v1/ticket/create_ticket")

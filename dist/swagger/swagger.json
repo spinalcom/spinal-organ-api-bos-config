@@ -257,6 +257,22 @@
                 "type": "object",
                 "additionalProperties": false
             },
+            "IUserCredential": {
+                "properties": {
+                    "userName": {
+                        "type": "string"
+                    },
+                    "password": {
+                        "type": "string"
+                    }
+                },
+                "required": [
+                    "userName",
+                    "password"
+                ],
+                "type": "object",
+                "additionalProperties": false
+            },
             "IApplicationToken": {
                 "properties": {
                     "name": {
@@ -326,22 +342,6 @@
                 },
                 "required": [
                     "userType"
-                ],
-                "type": "object",
-                "additionalProperties": false
-            },
-            "IUserCredential": {
-                "properties": {
-                    "userName": {
-                        "type": "string"
-                    },
-                    "password": {
-                        "type": "string"
-                    }
-                },
-                "required": [
-                    "userName",
-                    "password"
                 ],
                 "type": "object",
                 "additionalProperties": false
@@ -474,6 +474,7 @@
                     403,
                     404,
                     409,
+                    410,
                     500,
                     302
                 ],
@@ -2826,6 +2827,98 @@
                         }
                     }
                 }
+            }
+        },
+        "/api/v1/session/login": {
+            "post": {
+                "operationId": "CreateSession",
+                "responses": {
+                    "200": {
+                        "description": "Ok",
+                        "content": {
+                            "application/json": {
+                                "schema": {}
+                            }
+                        }
+                    }
+                },
+                "tags": [
+                    "Auth"
+                ],
+                "security": [
+                    {
+                        "all": []
+                    }
+                ],
+                "parameters": [],
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/IUserCredential"
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        "/api/v1/session": {
+            "get": {
+                "operationId": "GetSession",
+                "responses": {
+                    "200": {
+                        "description": "Ok",
+                        "content": {
+                            "application/json": {
+                                "schema": {}
+                            }
+                        }
+                    }
+                },
+                "tags": [
+                    "Auth"
+                ],
+                "security": [
+                    {
+                        "all": []
+                    }
+                ],
+                "parameters": []
+            }
+        },
+        "/api/v1/session/logout": {
+            "post": {
+                "operationId": "CloseSession",
+                "responses": {
+                    "200": {
+                        "description": "Ok",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "properties": {
+                                        "message": {
+                                            "type": "string"
+                                        }
+                                    },
+                                    "required": [
+                                        "message"
+                                    ],
+                                    "type": "object"
+                                }
+                            }
+                        }
+                    }
+                },
+                "tags": [
+                    "Auth"
+                ],
+                "security": [
+                    {
+                        "all": []
+                    }
+                ],
+                "parameters": []
             }
         },
         "/api/v1/auth": {

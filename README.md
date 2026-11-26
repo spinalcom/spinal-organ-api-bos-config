@@ -46,6 +46,10 @@ ORGAN_NAME="xxxxxxxxxx"                     # Name of the organ. Used by monitor
 VUE_CLIENT_URI="xxxxxxxxx"                  # URL or the web portal that expects the token from auth plateform ( spinal-apps-portail-bos )
 
 RUN_STARTUP_TASK="1"                        # or "0" to disable the startup task ( calling specific api routes)
+
+# Optional admin account lockout policy (defaults shown below)
+ADMIN_LOGIN_MAX_ATTEMPTS="5"
+ADMIN_LOGIN_LOCKOUT_MS="900000"             # 15 minutes
 ```
 
 The ecosystem.config is setup to run in cluster mode with `1` instance, if you want to change the number of instances, add in the .env `PM2_INSTANCES=` a `number` or `max` to use the maximum of threads of the computer.

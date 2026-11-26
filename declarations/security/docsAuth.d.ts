@@ -3,9 +3,9 @@ import * as express from "express";
  * Login in front of the API documentation.
  *
  * A browser can't send an Authorization header when it opens a page, so the
- * token obtained at login is kept in an HttpOnly cookie. The cookie is only
- * read here : it does not authenticate the API routes, which still need
- * their Bearer token.
+ * token obtained at login is kept in an HttpOnly cookie. API calls made by
+ * Swagger use that cookie directly, so the token is never injected into the
+ * generated page or exposed to JavaScript.
  *
  * This file has no dependency on the services (they are given through
  * IDocsAuthDeps), so that it can be tested without a hub.

@@ -37,6 +37,7 @@ import { IDocsLogin, useDocsAuth } from "../security/docsAuth";
 import { AuthentificationService, TokenService, UserListService } from "../services";
 import { AdminProfileService } from "../services/adminProfile.service";
 import SpinalRedisMiddleware from "./SpinalRedisMiddleware";
+import { allowedBrowserOrigins, sessionCsrfProtection } from "../security/session";
 
 const adminRoutes = Object.keys(swaggerJSON.paths);
 
@@ -199,7 +200,16 @@ export function injectAdminRoutesIntoApiDocs(routeKeys: string[] = ["/api/v1/aut
 }
 
 export function useApiMiddleWare(app: express.Express) {
-	app.use(cors({ origin: "*", exposedHeaders: ["X-API-Version", "X-API-BOS-CONFIG-Version"] }));
+	const allowedOrigins = allowedBrowserOrigins();
+	app.use(cors({
+		credentials: true,
+		exposedHeaders: ["X-API-Version", "X-API-BOS-CONFIG-Version"],
+		origin(origin, callback) {
+			if (!origin || allowedOrigins.includes(origin.replace(/\/$/, ""))) return callback(null, true);
+			return callback(new Error("Origin not allowed by CORS"));
+		},
+	}));
+	app.use(sessionCsrfProtection);
 
 	const bodyParserTicket = bodyParser.json({ limit: "500mb" });
 
