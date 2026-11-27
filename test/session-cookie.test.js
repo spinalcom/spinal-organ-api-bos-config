@@ -64,3 +64,14 @@ test("the server can read the HttpOnly cookie without exposing it to clients", (
 	const request = { headers: { cookie: `theme=dark; ${AUTH_COOKIE_NAME}=secret%20token` } };
 	assert.equal(readCookie(request, AUTH_COOKIE_NAME), "secret token");
 });
+
+test("the application cookie name can be configured per project", () => {
+	const sessionPath = require.resolve("../dist/security/session.js");
+	const originalName = process.env.AUTH_COOKIE_NAME;
+	process.env.AUTH_COOKIE_NAME = "token_project_a";
+	delete require.cache[sessionPath];
+	assert.equal(require(sessionPath).AUTH_COOKIE_NAME, "token_project_a");
+	if (originalName === undefined) delete process.env.AUTH_COOKIE_NAME;
+	else process.env.AUTH_COOKIE_NAME = originalName;
+	delete require.cache[sessionPath];
+});

@@ -200,7 +200,7 @@ function injectAdminRoutesIntoApiDocs(routeKeys = ["/api/v1/auth"]) {
 }
 function useApiMiddleWare(app) {
     const allowedOrigins = (0, session_1.allowedBrowserOrigins)();
-    app.use(cors({
+    const corsMiddleware = cors({
         credentials: true,
         exposedHeaders: ["X-API-Version", "X-API-BOS-CONFIG-Version"],
         origin(origin, callback) {
@@ -208,7 +208,13 @@ function useApiMiddleWare(app) {
                 return callback(null, true);
             return callback(new Error("Origin not allowed by CORS"));
         },
-    }));
+    });
+    app.use((req, res, next) => {
+        const isAuthCallback = req.method === "POST" && ["/callback", "/api/v1/callback"].includes(req.path);
+        if (isAuthCallback)
+            return next();
+        return corsMiddleware(req, res, next);
+    });
     app.use(session_1.sessionCsrfProtection);
     const bodyParserTicket = bodyParser.json({ limit: "500mb" });
     app.use((req, res, next) => {

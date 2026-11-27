@@ -45,12 +45,25 @@ WEBSOCKET_ALERT_TIME="60000"
 ORGAN_NAME="xxxxxxxxxx"                     # Name of the organ. Used by monitoring platform.
 VUE_CLIENT_URI="xxxxxxxxx"                  # URL or the web portal that expects the token from auth plateform ( spinal-apps-portail-bos )
 
+# Must be unique per project and identical in the matching SpinalWall .env.
+AUTH_COOKIE_NAME="token_myproject"
+AUTH_COOKIE_DOMAIN="spinalcom.com"
+AUTH_COOKIE_SECURE="true"
+AUTH_COOKIE_SAME_SITE="lax"
+
 RUN_STARTUP_TASK="1"                        # or "0" to disable the startup task ( calling specific api routes)
 
 # Optional admin account lockout policy (defaults shown below)
 ADMIN_LOGIN_MAX_ATTEMPTS="5"
 ADMIN_LOGIN_LOCKOUT_MS="900000"             # 15 minutes
 ```
+
+`AUTH_COOKIE_NAME` accepts letters, digits, `_` and `-`. Giving each project a
+different name prevents project sessions from overwriting one another. The API
+and SpinalWall must use the same name and domain so they address the same
+cookie. Note that a cookie scoped to `spinalcom.com` is still sent by browsers
+to every `*.spinalcom.com` host; full transport isolation requires a distinct
+parent domain per project or a server-side token handoff.
 
 The ecosystem.config is setup to run in cluster mode with `1` instance, if you want to change the number of instances, add in the .env `PM2_INSTANCES=` a `number` or `max` to use the maximum of threads of the computer.
 

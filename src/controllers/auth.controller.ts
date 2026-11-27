@@ -30,7 +30,7 @@ import { IAdmin, IAdminCredential, IAppCredential, IApplicationToken, IOAuth2Cre
 import { AuthError } from "../security/AuthError";
 import { checkAndGetTokenInfo, checkIfItIsAdmin, checkIfItIsAuthPlateform, isAdminOrHasAccessToAdminApp } from "../security/authentication";
 import { getToken } from "../security/utils";
-import { clearSessionCookie, setSessionCookie } from "../security/session";
+import { AUTH_COOKIE_NAME, clearSessionCookie, setSessionCookie } from "../security/session";
 import SpinalRedisMiddleware from "../middlewares/SpinalRedisMiddleware";
 import * as ADMIN_APPS from "../defaultApps/adminApps.json";
 
@@ -59,9 +59,9 @@ export class AuthController extends Controller {
 			setSessionCookie(req, req.res!, data.token, data.expieredToken);
 			this.setStatus(HTTP_CODES.OK);
 			return { code: HTTP_CODES.OK, userInfo: data.userInfo };
-		} catch (error: any) {
+		} catch (_error: any) {
 			this.setStatus(HTTP_CODES.UNAUTHORIZED);
-			return { code: HTTP_CODES.UNAUTHORIZED, message: error?.message || "Invalid credentials" };
+			return { code: HTTP_CODES.UNAUTHORIZED, message: "Invalid credentials" };
 		}
 	}
 
@@ -239,6 +239,19 @@ export class AuthController extends Controller {
 			return { message: "updated" };
 		} catch (error: Error | any) {
 			this.setStatus(error.code || HTTP_CODES.INTERNAL_ERROR);
+			return { message: error.message };
+		}
+	}
+
+	@Security(SECURITY_NAME.bearerAuth)
+	@Get("/get_bos_cookie_name")
+	public async getAuthCookieName(): Promise<{ name: string } | { message: string }> {
+		try {
+			if (!AUTH_COOKIE_NAME) throw new Error("Auth cookie name is not defined");
+			this.setStatus(HTTP_CODES.OK);
+			return { name: AUTH_COOKIE_NAME };
+		} catch (error: Error | any) {
+			this.setStatus(HTTP_CODES.BAD_REQUEST);
 			return { message: error.message };
 		}
 	}

@@ -2,6 +2,7 @@ import * as express from "express";
 import { AuthentificationService, UserListService } from "../../services";
 import { HTTP_CODES } from "../../constant";
 import { setSessionCookie } from "../../security/session";
+import { decryptCallbackPayload } from "../../security/callbackPayload";
 
 export async function useLoginProxy(app: express.Application) {
 	app.get("/login", async (req: express.Request, res: express.Response, next: express.NextFunction) => {
@@ -40,21 +41,29 @@ export async function useLoginProxy(app: express.Application) {
 		}
 	});
 
-	app.post("/callback", async (req: express.Request, res: express.Response, next: express.NextFunction) => {
+	app.post(["/callback", "/api/v1/callback"], async (req: express.Request, res: express.Response, next: express.NextFunction) => {
 		try {
-			const data = typeof req.body.data === "string" ? JSON.parse(req.body.data) : req.body.data;
+			const authPlatformInfo = await AuthentificationService.getInstance().getBosToAdminCredential();
+			const clientId = process.env.PAM_CLIENT_ID?.trim() || authPlatformInfo?.clientId;
+			if (!clientId) return res.status(HTTP_CODES.BAD_REQUEST).send({ status: HTTP_CODES.BAD_REQUEST, message: "Invalid auth server details" });
+
+			const data = decryptCallbackPayload(req.body.data, clientId);
 			const formatData = await UserListService.getInstance().getUserDataFormatted(data, null, true);
 
 			const token = formatData.token;
-			const vue_client_uri = process.env.VUE_CLIENT_URI;
+			const vue_client_uri = data.vueClientUrl || process.env.VUE_CLIENT_URI;
+			if (typeof vue_client_uri !== "string" || vue_client_uri.trim().length === 0) {
+				return res.status(HTTP_CODES.BAD_REQUEST).send({ status: HTTP_CODES.BAD_REQUEST, message: "Invalid Vue client URL" });
+			}
 			setSessionCookie(req, res, token, formatData.expieredToken);
 
-			let endpoint = vue_client_uri!.endsWith("/") ? "login" : "/login";
+			let endpoint = vue_client_uri.endsWith("/") ? "login" : "/login";
 			return res.redirect(vue_client_uri + endpoint);
-
 		} catch (error: Error | any) {
 			console.error(error.message);
-			res.status(HTTP_CODES.INTERNAL_ERROR).send({ status: HTTP_CODES.INTERNAL_ERROR, message: error.message });
+			const invalidPayload = error?.message === "INVALID_CALLBACK_PAYLOAD";
+			const status = invalidPayload ? HTTP_CODES.BAD_REQUEST : HTTP_CODES.INTERNAL_ERROR;
+			res.status(status).send({ status, message: invalidPayload ? "Invalid callback payload" : error.message });
 		}
 	});
 

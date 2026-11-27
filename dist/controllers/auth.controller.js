@@ -65,9 +65,9 @@ let AuthController = class AuthController extends tsoa_1.Controller {
             this.setStatus(constant_1.HTTP_CODES.OK);
             return { code: constant_1.HTTP_CODES.OK, userInfo: data.userInfo };
         }
-        catch (error) {
+        catch (_error) {
             this.setStatus(constant_1.HTTP_CODES.UNAUTHORIZED);
-            return { code: constant_1.HTTP_CODES.UNAUTHORIZED, message: error?.message || "Invalid credentials" };
+            return { code: constant_1.HTTP_CODES.UNAUTHORIZED, message: "Invalid credentials" };
         }
     }
     async getSession(req) {
@@ -225,6 +225,18 @@ let AuthController = class AuthController extends tsoa_1.Controller {
             return { message: error.message };
         }
     }
+    async getAuthCookieName() {
+        try {
+            if (!session_1.AUTH_COOKIE_NAME)
+                throw new Error("Auth cookie name is not defined");
+            this.setStatus(constant_1.HTTP_CODES.OK);
+            return { name: session_1.AUTH_COOKIE_NAME };
+        }
+        catch (error) {
+            this.setStatus(constant_1.HTTP_CODES.BAD_REQUEST);
+            return { message: error.message };
+        }
+    }
     async updateUserPassword(req, data) {
         try {
             const token = (0, utils_1.getToken)(req);
@@ -368,6 +380,13 @@ __decorate([
     __metadata("design:paramtypes", [Object]),
     __metadata("design:returntype", Promise)
 ], AuthController.prototype, "syncDataToAdmin", null);
+__decorate([
+    (0, tsoa_1.Security)(constant_1.SECURITY_NAME.bearerAuth),
+    (0, tsoa_1.Get)("/get_bos_cookie_name"),
+    __metadata("design:type", Function),
+    __metadata("design:paramtypes", []),
+    __metadata("design:returntype", Promise)
+], AuthController.prototype, "getAuthCookieName", null);
 __decorate([
     (0, tsoa_1.Security)(constant_1.SECURITY_NAME.bearerAuth),
     (0, tsoa_1.Put)("/update_user_password"),

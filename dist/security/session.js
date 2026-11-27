@@ -9,8 +9,12 @@ exports.clearSessionCookie = clearSessionCookie;
 exports.allowedBrowserOrigins = allowedBrowserOrigins;
 exports.isAllowedBrowserOrigin = isAllowedBrowserOrigin;
 exports.sessionCsrfProtection = sessionCsrfProtection;
-exports.AUTH_COOKIE_NAME = "token";
+const COOKIE_NAME_PATTERN = /^[A-Za-z0-9_-]+$/;
+exports.AUTH_COOKIE_NAME = process.env.AUTH_COOKIE_NAME?.trim() || "token";
 exports.DOCS_AUTH_COOKIE_NAME = "bos_docs_token";
+if (!COOKIE_NAME_PATTERN.test(exports.AUTH_COOKIE_NAME)) {
+    throw new Error("INVALID_AUTH_COOKIE_NAME");
+}
 const LEGACY_PROFILE_COOKIE_NAME = "profileId";
 const DEFAULT_SESSION_MS = 24 * 60 * 60 * 1000;
 function forwardedProtocol(req) {
@@ -88,7 +92,7 @@ function isSameRequestOrigin(req, origin) {
 }
 function sessionCsrfProtection(req, res, next) {
     const isSessionLogin = req.path === "/api/v1/session/login";
-    if (req.path === "/callback" || ["GET", "HEAD", "OPTIONS"].includes(req.method) || (!isSessionLogin && !getBrowserAuthToken(req)) || req.headers.authorization)
+    if (["/callback", "/api/v1/callback"].includes(req.path) || ["GET", "HEAD", "OPTIONS"].includes(req.method) || (!isSessionLogin && !getBrowserAuthToken(req)) || req.headers.authorization)
         return next();
     const origin = typeof req.headers.origin === "string" ? req.headers.origin : undefined;
     if (!origin || (!isAllowedBrowserOrigin(origin) && !isSameRequestOrigin(req, origin))) {

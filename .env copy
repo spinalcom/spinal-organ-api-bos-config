@@ -16,6 +16,13 @@ ORGAN_NAME="BOS_CONFIG"
 
 VUE_CLIENT_URI=""   # URL or the web portal that expects the token from auth plateform ( can be spinal-apps-portail-bos for exemple )
 
+# Browser session cookie. AUTH_COOKIE_NAME must be unique per project and must
+# exactly match the value configured on that project's SpinalWall server.
+AUTH_COOKIE_NAME="token_myproject"
+AUTH_COOKIE_DOMAIN="spinalcom.com"
+AUTH_COOKIE_SECURE="true"
+AUTH_COOKIE_SAME_SITE="lax"
+
 SERVER_PROTOCOL="http" # http or https
 
 # HTTPS CERTIFICAT PATHS
@@ -28,7 +35,7 @@ RUN_STARTUP_TASK=0
 PM2_INSTANCES=1
 PAM_CLIENT_ID=""
 
-ENABLE_REDIS_CACHE=1 # 0 or 1
+ENABLE_REDIS_CACHE=0 # 0 or 1
 REDIS_URL="" # by default it use 'redis://localhost:6379'
 
 

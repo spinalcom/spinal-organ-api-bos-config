@@ -71,15 +71,23 @@ export class UserListService {
 	 * @returns An object with code and data (token or error message)
 	 */
 	public async authenticateUser(user: IUserCredential): Promise<{ code: number; data: string | IUserToken }> {
-		const adminResponse = await this.authenticateAdmin(user);
-		// if (adminResponse.isAdmin) return adminResponse;
-		return adminResponse;
-		/**
-		 * If the user is not an admin, we will try to authenticate the user via the Auth platform.
-		 * commented because user authentication is now handled by authentication platform
-		 */
+		if (
+			!user ||
+			typeof user.userName !== "string" ||
+			typeof user.password !== "string" ||
+			!user.userName.trim() ||
+			!user.password ||
+			user.userName.length > 320 ||
+			user.password.length > 1024
+		) {
+			return { code: HTTP_CODES.UNAUTHORIZED, data: "bad username and/or password" };
+		}
 
-		// return this.authenticateUserViaAuthPlateform(user);
+		const credentials = { userName: user.userName.trim(), password: user.password };
+		const adminResponse = await this.authenticateAdmin(credentials);
+		if (adminResponse.isAdmin) return adminResponse;
+
+		return this.authenticateUserViaAuthPlateform(credentials);
 	}
 
 	/**
@@ -352,16 +360,31 @@ export class UserListService {
 	 */
 	public async authenticateUserViaAuthPlateform(credentials: IUserCredential): Promise<{ code: HTTP_CODES; data: any }> {
 		const authPlateformCredential = await _getAuthPlateformInfo();
+		const platformToken = authPlateformCredential.tokenBosToAdmin;
 
-		const url = `${authPlateformCredential.urlAdmin}/users/login`;
+		if (!authPlateformCredential.urlAdmin || !platformToken) {
+			return { code: HTTP_CODES.UNAUTHORIZED, data: "bad credential" };
+		}
+
+		const url = `${authPlateformCredential.urlAdmin.replace(/\/$/, "")}/users/login`;
 
 		return axios
-			.post(url, credentials)
+			.post(url, credentials, {
+				headers: { "Content-Type": "application/json", "x-access-token": platformToken },
+				timeout: 10_000,
+			})
 			.then(async (response) => {
-				const payload = this.getUserDataFormatted(response.data, authPlateformCredential);
+				if (!response.data || typeof response.data.token !== "string" || !response.data.token || typeof response.data.userId !== "string" || !response.data.userId) {
+					return { code: HTTP_CODES.UNAUTHORIZED, data: "bad credential" };
+				}
+
+				const payload = await this.getUserDataFormatted(response.data, authPlateformCredential);
+				if (!payload?.userInfo || !payload?.profile || Object.keys(payload.profile).length === 0) {
+					return { code: HTTP_CODES.UNAUTHORIZED, data: "bad credential" };
+				}
 				return { code: HTTP_CODES.OK, data: payload };
 			})
-			.catch((err) => {
+			.catch(() => {
 				return { code: HTTP_CODES.UNAUTHORIZED, data: "bad credential" };
 			});
 	}

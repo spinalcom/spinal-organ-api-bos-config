@@ -18,6 +18,7 @@
     "test:auth": "node --test test/api-auth.test.js",
     "test:docs-auth": "node --test test/docs-auth.test.js",
     "test:session": "node --test test/session-cookie.test.js",
+    "test:user-auth": "node --test test/user-auth-platform.test.js",
     "test:admin-access": "node --test test/admin-app-access.test.js",
     "test:admin-lockout": "node --test test/admin-lockout.test.js",
     "test:relation-access": "node --test test/relation-access.test.js"

@@ -38,6 +38,11 @@ export declare class AuthController extends Controller {
     syncDataToAdmin(req: express.Request): Promise<{
         message: string;
     }>;
+    getAuthCookieName(): Promise<{
+        name: string;
+    } | {
+        message: string;
+    }>;
     updateUserPassword(req: express.Request, data: {
         username: string;
         newPassword: string;

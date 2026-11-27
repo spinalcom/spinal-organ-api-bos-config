@@ -1,7 +1,13 @@
 import * as express from "express";
 
-export const AUTH_COOKIE_NAME = "token";
+const COOKIE_NAME_PATTERN = /^[A-Za-z0-9_-]+$/;
+
+export const AUTH_COOKIE_NAME = process.env.AUTH_COOKIE_NAME?.trim() || "token";
 export const DOCS_AUTH_COOKIE_NAME = "bos_docs_token";
+
+if (!COOKIE_NAME_PATTERN.test(AUTH_COOKIE_NAME)) {
+	throw new Error("INVALID_AUTH_COOKIE_NAME");
+}
 const LEGACY_PROFILE_COOKIE_NAME = "profileId";
 const DEFAULT_SESSION_MS = 24 * 60 * 60 * 1000;
 
@@ -87,7 +93,7 @@ function isSameRequestOrigin(req: express.Request, origin: string): boolean {
 
 export function sessionCsrfProtection(req: express.Request, res: express.Response, next: express.NextFunction): void {
 	const isSessionLogin = req.path === "/api/v1/session/login";
-	if (req.path === "/callback" || ["GET", "HEAD", "OPTIONS"].includes(req.method) || (!isSessionLogin && !getBrowserAuthToken(req)) || req.headers.authorization) return next();
+	if (["/callback", "/api/v1/callback"].includes(req.path) || ["GET", "HEAD", "OPTIONS"].includes(req.method) || (!isSessionLogin && !getBrowserAuthToken(req)) || req.headers.authorization) return next();
 
 	const origin = typeof req.headers.origin === "string" ? req.headers.origin : undefined;
 	if (!origin || (!isAllowedBrowserOrigin(origin) && !isSameRequestOrigin(req, origin))) {
