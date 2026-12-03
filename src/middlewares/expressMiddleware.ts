@@ -205,8 +205,11 @@ export function useApiMiddleWare(app: express.Express) {
 		credentials: true,
 		exposedHeaders: ["X-API-Version", "X-API-BOS-CONFIG-Version"],
 		origin(origin, callback) {
-			if (!origin || allowedOrigins.includes(origin.replace(/\/$/, ""))) return callback(null, true);
-			return callback(new Error("Origin not allowed by CORS"));
+			// An origin outside the list only gets no CORS headers, so the browser blocks
+			// the cross-origin response itself. Passing an Error here would turn every
+			// request carrying an Origin header (e.g. Swagger UI served by this API on its
+			// own origin) into a 500. CSRF on cookie sessions is handled by sessionCsrfProtection.
+			callback(null, !origin || allowedOrigins.includes(origin.replace(/\/$/, "")));
 		},
 	});
 	app.use((req, res, next) => {
