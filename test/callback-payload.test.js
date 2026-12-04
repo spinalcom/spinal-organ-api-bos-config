@@ -49,13 +49,44 @@ test("rejects plaintext and malformed callback payloads", () => {
 	assert.throws(() => decryptCallbackPayload("v1.invalid", "project-client-id"), /INVALID_CALLBACK_PAYLOAD/);
 });
 
+test("/login forwards the allowed requesting interface and rejects unknown interfaces", async () => {
+	const authService = AuthentificationService.getInstance();
+	const originalGetCredential = authService.getBosToAdminCredential;
+	const originalAllowedOrigins = process.env.CORS_ALLOWED_ORIGINS;
+	authService.getBosToAdminCredential = async () => ({
+		urlAdmin: "https://auth.example.com",
+		clientId: "platform-client-id",
+	});
+	process.env.CORS_ALLOWED_ORIGINS = "https://wall-a.example.com,https://wall-b.example.com";
+
+	try {
+		await withServer(
+			(app) => useLoginProxy(app),
+			async (url) => {
+				const allowed = await fetch(`${url}/login?clientUrl=${encodeURIComponent("https://wall-b.example.com")}`, { redirect: "manual" });
+				assert.equal(allowed.status, 302);
+				assert.equal(allowed.headers.get("location"), "https://auth.example.com/login/platform-client-id?clientUrl=https%3A%2F%2Fwall-b.example.com");
+
+				const refused = await fetch(`${url}/login?clientUrl=${encodeURIComponent("https://evil.example.com")}`, { redirect: "manual" });
+				assert.equal(refused.status, 400);
+			},
+		);
+	} finally {
+		authService.getBosToAdminCredential = originalGetCredential;
+		if (originalAllowedOrigins === undefined) delete process.env.CORS_ALLOWED_ORIGINS;
+		else process.env.CORS_ALLOWED_ORIGINS = originalAllowedOrigins;
+	}
+});
+
 test("/api/v1/callback uses PAM_CLIENT_ID and the decrypted vueClientUrl", async () => {
 	const authService = AuthentificationService.getInstance();
 	const userService = UserListService.getInstance();
 	const originalGetCredential = authService.getBosToAdminCredential;
 	const originalFormatUser = userService.getUserDataFormatted;
 	const originalPamClientId = process.env.PAM_CLIENT_ID;
+	const originalAllowedOrigins = process.env.CORS_ALLOWED_ORIGINS;
 	process.env.PAM_CLIENT_ID = "configured-client-id";
+	process.env.CORS_ALLOWED_ORIGINS = "https://wall.example.com,https://second-wall.example.com";
 	authService.getBosToAdminCredential = async () => ({ clientId: "graph-client-id" });
 	userService.getUserDataFormatted = async (data) => ({ token: data.token, expieredToken: Math.floor(Date.now() / 1000) + 60 });
 
@@ -83,5 +114,7 @@ test("/api/v1/callback uses PAM_CLIENT_ID and the decrypted vueClientUrl", async
 		userService.getUserDataFormatted = originalFormatUser;
 		if (originalPamClientId === undefined) delete process.env.PAM_CLIENT_ID;
 		else process.env.PAM_CLIENT_ID = originalPamClientId;
+		if (originalAllowedOrigins === undefined) delete process.env.CORS_ALLOWED_ORIGINS;
+		else process.env.CORS_ALLOWED_ORIGINS = originalAllowedOrigins;
 	}
 });

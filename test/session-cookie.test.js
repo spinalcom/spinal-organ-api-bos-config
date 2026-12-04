@@ -2,7 +2,7 @@ const assert = require("node:assert/strict");
 const { test } = require("node:test");
 const express = require("express");
 
-process.env.VUE_CLIENT_URI = "http://portal.test";
+process.env.CORS_ALLOWED_ORIGINS = "http://portal.test,http://second-portal.test";
 const {
 	AUTH_COOKIE_NAME,
 	readCookie,

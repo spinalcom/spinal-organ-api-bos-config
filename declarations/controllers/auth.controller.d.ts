@@ -38,8 +38,9 @@ export declare class AuthController extends Controller {
     syncDataToAdmin(req: express.Request): Promise<{
         message: string;
     }>;
-    getAuthCookieName(): Promise<{
+    getAuthCookieName(req: express.Request): Promise<{
         name: string;
+        clientUrl: string;
     } | {
         message: string;
     }>;

@@ -71,7 +71,7 @@ export function clearSessionCookie(req: express.Request, res: express.Response):
 }
 
 export function allowedBrowserOrigins(): string[] {
-	return String(process.env.CORS_ALLOWED_ORIGINS || process.env.VUE_CLIENT_URI || "")
+	return String(process.env.CORS_ALLOWED_ORIGINS || "")
 		.split(",")
 		.map((origin) => origin.trim().replace(/\/$/, ""))
 		.filter(Boolean);

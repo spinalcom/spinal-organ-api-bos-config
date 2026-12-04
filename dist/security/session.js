@@ -71,7 +71,7 @@ function clearSessionCookie(req, res) {
     res.clearCookie(LEGACY_PROFILE_COOKIE_NAME, { path: "/" });
 }
 function allowedBrowserOrigins() {
-    return String(process.env.CORS_ALLOWED_ORIGINS || process.env.VUE_CLIENT_URI || "")
+    return String(process.env.CORS_ALLOWED_ORIGINS || "")
         .split(",")
         .map((origin) => origin.trim().replace(/\/$/, ""))
         .filter(Boolean);

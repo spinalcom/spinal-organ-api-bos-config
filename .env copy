@@ -14,8 +14,6 @@ WEBSOCKET_ALERT_TIME="60000" # en milliseconde
 PATH_DIR_STATIC_HTML=".browser_organs"
 ORGAN_NAME="BOS_CONFIG"
 
-VUE_CLIENT_URI=""   # URL or the web portal that expects the token from auth plateform ( can be spinal-apps-portail-bos for exemple )
-
 # Browser session cookie. AUTH_COOKIE_NAME must be unique per project and must
 # exactly match the value configured on that project's SpinalWall server.
 AUTH_COOKIE_NAME="token_myproject"
@@ -23,7 +21,8 @@ AUTH_COOKIE_DOMAIN="spinalcom.com"
 AUTH_COOKIE_SECURE="true"
 AUTH_COOKIE_SAME_SITE="lax"
 
-CORS_ALLOWED_ORIGINS=""
+# Comma-separated list of every SpinalWall/UI allowed to use this API.
+CORS_ALLOWED_ORIGINS="http://localhost:1234,https://wall.example.com"
 
 SERVER_PROTOCOL="http" # http or https
 

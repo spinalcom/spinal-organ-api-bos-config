@@ -225,12 +225,15 @@ let AuthController = class AuthController extends tsoa_1.Controller {
             return { message: error.message };
         }
     }
-    async getAuthCookieName() {
+    async getAuthCookieName(req) {
         try {
             if (!session_1.AUTH_COOKIE_NAME)
                 throw new Error("Auth cookie name is not defined");
+            const clientUrl = typeof req.query.clientUrl === "string" ? req.query.clientUrl.trim().replace(/\/$/, "") : "";
+            if (!clientUrl || !(0, session_1.isAllowedBrowserOrigin)(clientUrl))
+                throw new Error("Invalid or unauthorized client URL");
             this.setStatus(constant_1.HTTP_CODES.OK);
-            return { name: session_1.AUTH_COOKIE_NAME };
+            return { name: session_1.AUTH_COOKIE_NAME, clientUrl };
         }
         catch (error) {
             this.setStatus(constant_1.HTTP_CODES.BAD_REQUEST);
@@ -383,8 +386,9 @@ __decorate([
 __decorate([
     (0, tsoa_1.Security)(constant_1.SECURITY_NAME.bearerAuth),
     (0, tsoa_1.Get)("/get_bos_cookie_name"),
+    __param(0, (0, tsoa_1.Request)()),
     __metadata("design:type", Function),
-    __metadata("design:paramtypes", []),
+    __metadata("design:paramtypes", [Object]),
     __metadata("design:returntype", Promise)
 ], AuthController.prototype, "getAuthCookieName", null);
 __decorate([

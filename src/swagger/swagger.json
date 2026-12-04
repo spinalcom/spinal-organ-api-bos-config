@@ -3316,11 +3316,15 @@
 									"anyOf": [
 										{
 											"properties": {
+												"clientUrl": {
+													"type": "string"
+												},
 												"name": {
 													"type": "string"
 												}
 											},
 											"required": [
+												"clientUrl",
 												"name"
 											],
 											"type": "object"

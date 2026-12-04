@@ -8,6 +8,10 @@ const callbackPayload_1 = require("../../security/callbackPayload");
 async function useLoginProxy(app) {
     app.get("/login", async (req, res, next) => {
         try {
+            const clientUrl = typeof req.query.clientUrl === "string" ? req.query.clientUrl.trim().replace(/\/$/, "") : "";
+            if (!clientUrl || !(0, session_1.isAllowedBrowserOrigin)(clientUrl)) {
+                return res.status(constant_1.HTTP_CODES.BAD_REQUEST).send({ status: constant_1.HTTP_CODES.BAD_REQUEST, message: "Invalid or unauthorized client URL" });
+            }
             const authPlatformInfo = await services_1.AuthentificationService.getInstance().getBosToAdminCredential();
             if (authPlatformInfo) {
                 let server_url = authPlatformInfo.urlAdmin;
@@ -16,15 +20,14 @@ async function useLoginProxy(app) {
                     return res.send({ status: constant_1.HTTP_CODES.BAD_REQUEST, message: "Invalid auth server details" });
                 }
                 let endpoint = server_url.endsWith("/") ? `login/${client_id}` : `/login/${client_id}`;
+                endpoint += `?clientUrl=${encodeURIComponent(clientUrl)}`;
                 return res.status(constant_1.HTTP_CODES.REDIRECT).redirect(server_url + endpoint);
             }
             /*
              * If no auth server is found, redirect to the admin connect page
              * Comment this part if you don't want to redirect to the admin page
              */
-            let client_uri = process.env.VUE_CLIENT_URI;
-            let endpoint = client_uri.endsWith("/") ? "admin" : "/admin";
-            return res.status(constant_1.HTTP_CODES.REDIRECT).redirect(client_uri + endpoint);
+            return res.status(constant_1.HTTP_CODES.REDIRECT).redirect(`${clientUrl}/admin`);
             /*
              * Discomment this part if you comment the above part
              * This will return a bad request if no auth server is found
@@ -45,8 +48,8 @@ async function useLoginProxy(app) {
             const data = (0, callbackPayload_1.decryptCallbackPayload)(req.body.data, clientId);
             const formatData = await services_1.UserListService.getInstance().getUserDataFormatted(data, null, true);
             const token = formatData.token;
-            const vue_client_uri = data.vueClientUrl || process.env.VUE_CLIENT_URI;
-            if (typeof vue_client_uri !== "string" || vue_client_uri.trim().length === 0) {
+            const vue_client_uri = data.vueClientUrl;
+            if (typeof vue_client_uri !== "string" || !(0, session_1.isAllowedBrowserOrigin)(vue_client_uri)) {
                 return res.status(constant_1.HTTP_CODES.BAD_REQUEST).send({ status: constant_1.HTTP_CODES.BAD_REQUEST, message: "Invalid Vue client URL" });
             }
             (0, session_1.setSessionCookie)(req, res, token, formatData.expieredToken);

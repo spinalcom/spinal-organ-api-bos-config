@@ -43,7 +43,7 @@ CONFIG_DIRECTORY_PATH="/__users__/admin/"
 CONFIG_FILE_NAME="BOSConfig"
 WEBSOCKET_ALERT_TIME="60000"
 ORGAN_NAME="xxxxxxxxxx"                     # Name of the organ. Used by monitoring platform.
-VUE_CLIENT_URI="xxxxxxxxx"                  # URL or the web portal that expects the token from auth plateform ( spinal-apps-portail-bos )
+CORS_ALLOWED_ORIGINS="https://wall-a.example.com,https://wall-b.example.com" # SpinalWall/interfaces allowed to initiate a login
 
 # Must be unique per project and identical in the matching SpinalWall .env.
 AUTH_COOKIE_NAME="token_myproject"

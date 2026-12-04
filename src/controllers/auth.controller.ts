@@ -30,7 +30,7 @@ import { IAdmin, IAdminCredential, IAppCredential, IApplicationToken, IOAuth2Cre
 import { AuthError } from "../security/AuthError";
 import { checkAndGetTokenInfo, checkIfItIsAdmin, checkIfItIsAuthPlateform, isAdminOrHasAccessToAdminApp } from "../security/authentication";
 import { getToken } from "../security/utils";
-import { AUTH_COOKIE_NAME, clearSessionCookie, setSessionCookie } from "../security/session";
+import { AUTH_COOKIE_NAME, clearSessionCookie, isAllowedBrowserOrigin, setSessionCookie } from "../security/session";
 import SpinalRedisMiddleware from "../middlewares/SpinalRedisMiddleware";
 import * as ADMIN_APPS from "../defaultApps/adminApps.json";
 
@@ -245,11 +245,13 @@ export class AuthController extends Controller {
 
 	@Security(SECURITY_NAME.bearerAuth)
 	@Get("/get_bos_cookie_name")
-	public async getAuthCookieName(): Promise<{ name: string } | { message: string }> {
+	public async getAuthCookieName(@Request() req: express.Request): Promise<{ name: string; clientUrl: string } | { message: string }> {
 		try {
 			if (!AUTH_COOKIE_NAME) throw new Error("Auth cookie name is not defined");
+			const clientUrl = typeof req.query.clientUrl === "string" ? req.query.clientUrl.trim().replace(/\/$/, "") : "";
+			if (!clientUrl || !isAllowedBrowserOrigin(clientUrl)) throw new Error("Invalid or unauthorized client URL");
 			this.setStatus(HTTP_CODES.OK);
-			return { name: AUTH_COOKIE_NAME };
+			return { name: AUTH_COOKIE_NAME, clientUrl };
 		} catch (error: Error | any) {
 			this.setStatus(HTTP_CODES.BAD_REQUEST);
 			return { message: error.message };
