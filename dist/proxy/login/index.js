@@ -23,16 +23,12 @@ async function useLoginProxy(app) {
                 endpoint += `?clientUrl=${encodeURIComponent(clientUrl)}`;
                 return res.status(constant_1.HTTP_CODES.REDIRECT).redirect(server_url + endpoint);
             }
-            /*
-             * If no auth server is found, redirect to the admin connect page
-             * Comment this part if you don't want to redirect to the admin page
-             */
-            return res.status(constant_1.HTTP_CODES.REDIRECT).redirect(`${clientUrl}/admin`);
-            /*
-             * Discomment this part if you comment the above part
-             * This will return a bad request if no auth server is found
-             */
-            // res.status(HTTP_CODES.BAD_REQUEST).send({ status: HTTP_CODES.BAD_REQUEST, message: "No Authentification server url found, use /admin endpoint to connect as admin" });
+            // No auth client registered: redirect to the admin page with a specific error
+            const adminQuery = new URLSearchParams({
+                error: "NO_AUTH_CLIENT_REGISTERED",
+                message: "No authentication client is registered on this server. Use /admin to connect as admin.",
+            });
+            return res.status(constant_1.HTTP_CODES.REDIRECT).redirect(`${clientUrl}/admin?${adminQuery.toString()}`);
         }
         catch (error) {
             console.error(error.message);
