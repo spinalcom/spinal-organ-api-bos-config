@@ -37,18 +37,15 @@ ENABLE_REDIS_CACHE=0                  # 1 = enable Redis cache | default 0
 REDIS_URL=""                          # default redis://localhost:6379
 
 # Startup task (preloading) and PM2
-RUN_STARTUP_TASK=0                    # 1 = preload before listening (preload_config.js) | default 0
+RUN_STARTUP_TASK=0                    # 1 = preload (preload_config.js), how depends on the startup role | default 0
 PM2_INSTANCES=1                       # number | max | default 1 (update after pm2 scale)
 FAST_START_INSTANCES=1                # instances that listen right away, without preloading | default 1
 # STARTUP_ROLE=fast                   # fast | preload, without PM2 (Docker), overrides the PM2 index | default unset
 SNAPSHOT_AFTER_PRELOAD=1              # 0 = don't write the node snapshot after preloading | default 1
 SNAPSHOT_FILE="snapshots/nodes.json"  # default snapshots/nodes.json
-WORK_HOURS_START="8"                  # HH or HH:MM, local time | default 8
-WORK_HOURS_END="19"                   # HH or HH:MM, exclusive | default 19
 PRELOAD_IDLE_DELAY=2000               # ms idle before loading a snapshot batch | default 2000
 PRELOAD_BATCH_SIZE=20                 # nodes per batch | default 20
 PRELOAD_BATCH_DELAY=50                # ms between batches | default 50
-# TZ="Europe/Paris"                   # time zone of the work hours | default machine's
 
 # API routes
 MULTIPLE_ROUTE_IDS_LIMIT=1000         # max ids per multiple route | default 1000

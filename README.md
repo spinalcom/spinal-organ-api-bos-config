@@ -54,7 +54,12 @@ The ecosystem.config is setup to run in cluster mode with `1` instance, if you w
 PM2_INSTANCES=2
 ```
 
-With several instances and `RUN_STARTUP_TASK="1"`, the instances split the
+With `RUN_STARTUP_TASK="1"` (it is implemented in spinal-organ-api-server, see
+its README), a single instance listens right away, then loads the node snapshot
+back, runs the startup task in the background and writes a fresh snapshot
+(`snapshots/nodes.json`) once it is done, for the next start.
+
+With several instances, the instances split the
 startup task between them (it is implemented in spinal-organ-api-server, see
 its README) : the first `FAST_START_INSTANCES` instances (1 by default) listen
 right away and only load the node snapshot in the background, the others run
