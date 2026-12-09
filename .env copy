@@ -1,250 +1,65 @@
-# =============================================================================
-# spinal-organ-api-bos-config : environment template
-# =============================================================================
-# Copy this file to `.env` at the root of the project and fill it in.
-# The .env is loaded with `override: true` : its values win over the variables
-# already set in the shell / by PM2.
-#
-# Every variable is described as :
-#   what it does | accepted values | default when it is unset or empty
-# "REQUIRED" means the organ does not work correctly without it.
-#
-# Variables of the embedded spinal-organ-api-server (the /api/v1 routes, the
-# preloading, the snapshot, the BIM files...) are read from this same .env :
-# they are grouped in their own sections below.
+# Copy to .env. Format : VALUE # role | values | default
 
+# Hub
+USER_ID="xxx"                         # REQUIRED | hub user id
+USER_MDP="xxx"                        # REQUIRED | hub user password
+HUB_PROTOCOL="http"                   # http | https | default http
+HUB_HOST="127.0.0.1"                  # REQUIRED | hub ip or hostname
+HUB_PORT="xxxx0"                      # hub port | empty = url without port
+NODE_TLS_REJECT_UNAUTHORIZED=0        # 0 = accept self-signed hub certificates | default checked
 
-# -----------------------------------------------------------------------------
-# Connection to the spinalhub
-# -----------------------------------------------------------------------------
+# Server
+SERVER_PORT="xxxx7"                   # listening port (HUB_PORT + 7 ideally) | default 2022
+SERVER_PROTOCOL="http"                # http | https | default http
+SSL_CERT_PATH=""                      # REQUIRED in https | certificate path
+SSL_KEY_PATH=""                       # REQUIRED in https | private key path
+PATH_DIR_STATIC_HTML=".browser_organs" # static folder served at / | default project root
+LOG_BODY=0                            # 1 | true | yes = log request bodies | default off
 
-# REQUIRED | Id of the hub user the organ connects with | a hub user id
-USER_ID="xxx"
-# REQUIRED | Password of that hub user | string
-USER_MDP="xxx"
+# BOS config file in the hub
+CONFIG_DIRECTORY_PATH="/__users__/admin/" # default /__users__/admin/
+CONFIG_FILE_NAME="BOSConfig"          # default BOSConfig
+ORGAN_NAME="BOS_CONFIG"               # organ name for the monitoring platform
 
-# Protocol of the hub | http or https | default http
-HUB_PROTOCOL="http"
-# REQUIRED | Host of the hub | ip address or hostname
-HUB_HOST="127.0.0.1"
-# Port of the hub | port number | no default : when empty the hub url has no port
-# (e.g. a hub behind a reverse proxy on 80/443). Also used for the hub proxy
-# routes and for the monitoring registration, so set it whenever the hub has one.
-HUB_PORT="xxxx0"
+# Auth, session cookie, CORS
+AUTH_COOKIE_NAME="token_myproject"    # [A-Za-z0-9_-], unique per project, same as on SpinalWall | default token
+AUTH_COOKIE_DOMAIN="spinalcom.com"    # cookie domain | default host of the organ
+AUTH_COOKIE_SECURE="true"             # true = force Secure (auto in https / SameSite none) | default false
+AUTH_COOKIE_SAME_SITE="lax"           # lax | strict | none | default lax
+CORS_ALLOWED_ORIGINS="http://localhost:1234,https://wall.example.com" # comma-separated SpinalWall/UI origins | default none
+PAM_CLIENT_ID=""                      # PAM client id | default the one registered in the hub
+ADMIN_LOGIN_MAX_ATTEMPTS=5            # failed admin logins before lockout | default 5
+ADMIN_LOGIN_LOCKOUT_MS=900000         # admin lockout duration in ms | default 15 min
 
-# Disable the TLS certificate check of node for outgoing https connections
-# (hub with a self-signed certificate for instance) | 0 disables the check,
-# unset keeps it | default unset (checked). Never set 0 on a hub reached
-# through the internet.
-NODE_TLS_REJECT_UNAUTHORIZED=0
+# Misc
+WEBSOCKET_ALERT_TIME="60000"          # ms without websocket log before an alert | default 60000
+ENABLE_REDIS_CACHE=0                  # 1 = enable Redis cache | default 0
+REDIS_URL=""                          # default redis://localhost:6379
 
+# Startup task (preloading) and PM2
+RUN_STARTUP_TASK=0                    # 1 = preload before listening (preload_config.js) | default 0
+PM2_INSTANCES=1                       # number | max | default 1 (update after pm2 scale)
+FAST_START_INSTANCES=1                # instances that listen right away, without preloading | default 1
+# STARTUP_ROLE=fast                   # fast | preload, without PM2 (Docker), overrides the PM2 index | default unset
+SNAPSHOT_AFTER_PRELOAD=1              # 0 = don't write the node snapshot after preloading | default 1
+SNAPSHOT_FILE="snapshots/nodes.json"  # default snapshots/nodes.json
+WORK_HOURS_START="8"                  # HH or HH:MM, local time | default 8
+WORK_HOURS_END="19"                   # HH or HH:MM, exclusive | default 19
+PRELOAD_IDLE_DELAY=2000               # ms idle before loading a snapshot batch | default 2000
+PRELOAD_BATCH_SIZE=20                 # nodes per batch | default 20
+PRELOAD_BATCH_DELAY=50                # ms between batches | default 50
+# TZ="Europe/Paris"                   # time zone of the work hours | default machine's
 
-# -----------------------------------------------------------------------------
-# HTTP server of the organ
-# -----------------------------------------------------------------------------
+# API routes
+MULTIPLE_ROUTE_IDS_LIMIT=1000         # max ids per multiple route | default 1000
+MULTIPLE_TIMESERIES_IDS_LIMIT=1000    # max ids per multiple timeseries route | default 1000
+# WRITE_SWAGGER_START=true            # debug : write swagger-spec.json at start
 
-# Port the organ listens on | port number | default 2022 (ecosystem.config.js
-# names the PM2 process with it, 7777 when unset). HUB_PORT + 7 by convention.
-SERVER_PORT="xxxx7"
+# BIM files
+# BIM_FILE_LOCAL_PATH="../../nerve-center/memory/viewerForgeFiles" # serve from disk, fallback to hub proxy | default proxy only
+BIM_FILE_CACHE_MAXAGE=31536000        # cache max-age in s, 0 = no cache | default 0
+# BIM_FILE_CACHE_IMMUTABLE=1          # 0 = drop `immutable` | default 1
 
-# Protocol the organ listens with | http or https | default http.
-# Any other value starts no server at all.
-SERVER_PROTOCOL="http"
-
-# REQUIRED when SERVER_PROTOCOL="https" | Paths of the certificate and of its
-# private key, read at start | file paths | no default (the start fails if
-# they are missing in https)
-SSL_CERT_PATH=""
-SSL_KEY_PATH=""
-
-# Folder served as static files at the root of the organ (the browser organs /
-# admin UI) | absolute path, or relative to the working directory | default
-# the root of the project
-PATH_DIR_STATIC_HTML=".browser_organs"
-
-# Log the body of the requests | 1, true or yes logs them, anything else
-# does not | default unset (not logged)
-LOG_BODY=0
-
-
-# -----------------------------------------------------------------------------
-# BOS configuration file in the hub
-# -----------------------------------------------------------------------------
-
-# Hub directory where the BOS configuration file lives (created when missing)
-# | hub path, ending with / | default /__users__/admin/
-CONFIG_DIRECTORY_PATH="/__users__/admin/"
-# Name of that configuration file | string | default BOSConfig
-CONFIG_FILE_NAME="BOSConfig"
-
-# Name of the organ for the monitoring platform. Make it obvious which
-# platform / client it belongs to | string | no default
-ORGAN_NAME="BOS_CONFIG"
-
-
-# -----------------------------------------------------------------------------
-# Authentication, browser session and CORS
-# -----------------------------------------------------------------------------
-
-# Name of the session cookie | letters, digits, _ and - only (the organ refuses
-# to start otherwise) | default token. Must be unique per project and match
-# exactly the value configured on that project's SpinalWall server.
-AUTH_COOKIE_NAME="token_myproject"
-# Domain of the session cookie, to share it with the sub-domains | domain name
-# | default unset : the cookie belongs to the host of the organ only
-AUTH_COOKIE_DOMAIN="spinalcom.com"
-# Force the Secure flag of the cookie | true forces it, anything else does
-# not | default false. The flag is set anyway when the request came in https
-# (X-Forwarded-Proto included) or when AUTH_COOKIE_SAME_SITE="none".
-AUTH_COOKIE_SECURE="true"
-# SameSite policy of the cookie | lax, strict or none (none implies Secure)
-# | default lax (also used for any other value)
-AUTH_COOKIE_SAME_SITE="lax"
-
-# Browser origins (SpinalWall / UIs) allowed to call this API with cookies,
-# to open its websocket, and to be redirected to after a login | comma
-# separated list of origins (protocol://host[:port], trailing / ignored)
-# | default empty : no cross-origin browser is allowed (same-origin pages
-# such as Swagger UI keep working)
-CORS_ALLOWED_ORIGINS="http://localhost:1234,https://wall.example.com"
-
-# Client id of this BOS on the authentication platform (PAM), used to build
-# the login redirection and to decrypt the login callback | string
-# | default empty : the client id registered in the hub is used
-PAM_CLIENT_ID=""
-
-# Failed admin logins in a row before the admin account is locked | positive
-# integer | default 5
-ADMIN_LOGIN_MAX_ATTEMPTS=5
-# How long the admin account stays locked | milliseconds, positive integer
-# | default 900000 (15 minutes)
-ADMIN_LOGIN_LOCKOUT_MS=900000
-
-
-# -----------------------------------------------------------------------------
-# Websocket logs
-# -----------------------------------------------------------------------------
-
-# Time without any websocket log after which an alert is raised | milliseconds
-# | default 60000 (1 minute)
-WEBSOCKET_ALERT_TIME="60000"
-
-
-# -----------------------------------------------------------------------------
-# Redis cache
-# -----------------------------------------------------------------------------
-
-# Enable the Redis cache | 1 enables it, anything else disables it | default 0
-ENABLE_REDIS_CACHE=0
-# Url of the Redis server, read only when ENABLE_REDIS_CACHE=1 | redis url
-# | default redis://localhost:6379
-REDIS_URL=""
-
-
-# -----------------------------------------------------------------------------
-# Startup task (preloading) and PM2 cluster
-# -----------------------------------------------------------------------------
-
-# Run the preloading before listening (fill preload_config.js). It picks its
-# strategy from the time of day : outside the work hours the preloading
-# script runs and is awaited, during them the node snapshot is loaded back in
-# the background when there is one | 1 enables it, anything else disables it
-# | default 0
-RUN_STARTUP_TASK=0
-
-# Number of PM2 instances (cluster mode), read by ecosystem.config.js and by
-# the startup roles below to know the size of the cluster | positive integer,
-# or max (one per cpu) | default 1. After a `pm2 scale`, update it here too.
-PM2_INSTANCES=1
-
-# With several instances and RUN_STARTUP_TASK=1 : how many instances listen
-# right away without running the preloading script (they load the node
-# snapshot in the background). The others preload then listen, and the first
-# of them writes the snapshot | integer >= 0 | default 1. A value that would
-# leave no instance to preload makes every instance preload.
-FAST_START_INSTANCES=1
-
-# Role of this process, for deployments without PM2 (Docker : one service per
-# role, all replicas share the same environment). Takes priority over the PM2
-# index (NODE_APP_INSTANCE) and FAST_START_INSTANCES | fast (listen right
-# away) or preload (preload, then listen, and write the snapshot) | default
-# unset : the role comes from the PM2 cluster. Any other value is ignored
-# with a warning. Share the snapshots/ folder between the services.
-# STARTUP_ROLE=fast
-
-# NODE_APP_INSTANCE is set by PM2 itself (index of the instance) : do not set it.
-
-# Write the node snapshot once the preloading script has run to its end
-# | 0 disables it, anything else enables it | default 1
-SNAPSHOT_AFTER_PRELOAD=1
-# File the node snapshot is written to and read back from | path, relative
-# to the working directory or absolute | default snapshots/nodes.json
-SNAPSHOT_FILE="snapshots/nodes.json"
-
-# Work hours, in the local time of the machine (see TZ). Outside them the
-# preloading script runs, inside them the snapshot is loaded back in the
-# background | HH or HH:MM | default 8 and 19. The end is exclusive, and a
-# window that ends before it starts wraps at midnight.
-WORK_HOURS_START="8"
-WORK_HOURS_END="19"
-
-# Time without any request before the snapshot loader loads a batch
-# | milliseconds, >= 0 (0 : no idle wait) | default 2000
-PRELOAD_IDLE_DELAY=2000
-# Nodes loaded per batch by the snapshot loader | positive number | default 20
-PRELOAD_BATCH_SIZE=20
-# Pause between two batches | milliseconds, >= 0 | default 50
-PRELOAD_BATCH_DELAY=50
-
-# Time zone of the process, which the work hours follow | IANA zone, e.g.
-# Europe/Paris | default the time zone of the machine
-# TZ="Europe/Paris"
-
-
-# -----------------------------------------------------------------------------
-# API routes (spinal-organ-api-server)
-# -----------------------------------------------------------------------------
-
-# Maximum number of ids accepted by the routes that take a list of ids
-# | positive integer | default 1000
-MULTIPLE_ROUTE_IDS_LIMIT=1000
-# Maximum number of ids accepted by the multiple timeseries routes
-# | positive integer | default 1000
-MULTIPLE_TIMESERIES_IDS_LIMIT=1000
-
-# Debug : write the generated swagger to swagger-spec.json (in the
-# spinal-organ-api-server package) at start | true writes it, anything else
-# does not | default unset
-# WRITE_SWAGGER_START=true
-
-
-# -----------------------------------------------------------------------------
-# BIM / viewer files (spinal-organ-api-server)
-# -----------------------------------------------------------------------------
-
-# Serve the BIM/viewer files straight from the hub's viewerForgeFiles folder
-# instead of proxying them to the hub. A file missing locally falls back to
-# the proxy | path of the viewerForgeFiles folder | default empty : always
-# proxied (also when the folder does not exist)
-# BIM_FILE_LOCAL_PATH="../../nerve-center/memory/viewerForgeFiles"
-
-# Cache-Control max-age of the BIM/viewer files (local and proxied). A viewer
-# url never changes content, so a long cache is safe | seconds, 0 disables
-# the cache | default 0 (no cache). 31536000 = 1 year.
-BIM_FILE_CACHE_MAXAGE=31536000
-# Add the `immutable` directive to that cache, read only when
-# BIM_FILE_CACHE_MAXAGE > 0 | 1, true or yes enables it, anything else
-# disables it | default 1
-# BIM_FILE_CACHE_IMMUTABLE=1
-
-
-# -----------------------------------------------------------------------------
-# Monitoring agent API (spinal-agent-monitoring)
-# -----------------------------------------------------------------------------
-
-# Enable the agent_monitoring API routes | 1 or true enables them, anything
-# else disables them | default disabled
-ENABLE_MONITORING_API="true"
-# Hub path of the monitoring agent config file, read only when the routes
-# are enabled | hub path | default /etc/Organs/Monitoring/DEFAULT_VM_MONITORING_CONFIG
-MONITORING_AGENT_CONFIG_PATH="/etc/Organs/Monitoring/Test Agent Auth"
+# Monitoring agent API
+ENABLE_MONITORING_API="true"          # 1 | true = enable agent_monitoring routes | default off
+MONITORING_AGENT_CONFIG_PATH="/etc/Organs/Monitoring/Test Agent Auth" # hub path | default /etc/Organs/Monitoring/DEFAULT_VM_MONITORING_CONFIG
