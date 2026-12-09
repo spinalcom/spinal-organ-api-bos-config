@@ -1,4 +1,4 @@
-import * as express from "express";
+import express = require("express");
 export declare const AUTH_COOKIE_NAME: string;
 export declare const DOCS_AUTH_COOKIE_NAME = "bos_docs_token";
 export declare function readCookie(req: express.Request, name: string): string | undefined;

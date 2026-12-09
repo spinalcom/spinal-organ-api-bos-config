@@ -22,6 +22,9 @@
  * with this file. If not, see
  * <http://resources.spinalcom.com/licenses.pdf>.
  */
+var __importDefault = (this && this.__importDefault) || function (mod) {
+    return (mod && mod.__esModule) ? mod : { "default": mod };
+};
 Object.defineProperty(exports, "__esModule", { value: true });
 const path = require("path");
 require("dotenv").config({
@@ -32,10 +35,10 @@ const spinal_core_connectorjs_type_1 = require("spinal-core-connectorjs_type");
 const configFile_service_1 = require("./services/configFile.service");
 const server_1 = require("./server");
 const services_1 = require("./services");
-const SpinalAPIMiddleware_1 = require("./middlewares/SpinalAPIMiddleware");
+const SpinalAPIMiddleware_1 = __importDefault(require("./middlewares/SpinalAPIMiddleware"));
 const spinal_organ_api_server_1 = require("spinal-organ-api-server");
-const SpinalIOMiddleware_1 = require("./middlewares/SpinalIOMiddleware");
-const spinal_lib_organ_monitoring_1 = require("spinal-lib-organ-monitoring");
+const SpinalIOMiddleware_1 = __importDefault(require("./middlewares/SpinalIOMiddleware"));
+const spinal_lib_organ_monitoring_1 = __importDefault(require("spinal-lib-organ-monitoring"));
 // import { runStartupTask } from './bootstrap';
 const adminProfile_service_1 = require("./services/adminProfile.service");
 const spinal_organ_api_server_2 = require("spinal-organ-api-server");
@@ -73,6 +76,8 @@ configFile_service_1.configServiceInstance
     }
     const server = (0, server_1.initServer)(app);
     const { io } = await (0, spinal_organ_api_server_1.runServerRest)(server, app, spinalAPIMiddleware, spinalIOMiddleware, log_body);
+    // after the routes of spinal-organ-api-server, which runServerRest adds
+    app.use(expressMiddleware_1.finalErrorHandler);
     (0, expressMiddleware_1.injectAdminRoutesIntoApiDocs)(["/api/v1/auth"]);
     services_1.WebsocketLogsService.getInstance().setIo(io);
     await spinal_lib_organ_monitoring_1.default.init(conn, process.env.ORGAN_NAME, "BOS_CONFIG_API", process.env.HUB_HOST, parseInt(process.env.HUB_PORT));

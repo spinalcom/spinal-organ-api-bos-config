@@ -1,2 +1,2 @@
-import * as express from "express";
+import express = require("express");
 export declare function useLoginProxy(app: express.Application): Promise<void>;

@@ -1,4 +1,4 @@
-import * as express from "express";
+import express = require("express");
 /**
  * Login in front of the API documentation.
  *

@@ -1,4 +1,4 @@
-import * as express from "express";
+import express = require("express");
 import { HTTP_CODES } from "../constant";
 import { Controller } from "tsoa";
 import { IAdmin, IAdminCredential, IAppCredential, IApplicationToken, IOAuth2Credential, IBosCredential, IUserCredential, IUserToken } from "../interfaces";

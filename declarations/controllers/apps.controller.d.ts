@@ -1,6 +1,6 @@
 import { Controller } from "tsoa";
 import { ISpinalApp } from "../interfaces";
-import * as express from "express";
+import express = require("express");
 import { ISubApp } from "../interfaces/ISubApp";
 export declare class AppsController extends Controller {
     constructor();

@@ -34,6 +34,9 @@ var __metadata = (this && this.__metadata) || function (k, v) {
 var __param = (this && this.__param) || function (paramIndex, decorator) {
     return function (target, key) { decorator(target, key, paramIndex); }
 };
+var __importDefault = (this && this.__importDefault) || function (mod) {
+    return (mod && mod.__esModule) ? mod : { "default": mod };
+};
 Object.defineProperty(exports, "__esModule", { value: true });
 exports.AuthController = void 0;
 const services_1 = require("../services");
@@ -44,7 +47,7 @@ const AuthError_1 = require("../security/AuthError");
 const authentication_1 = require("../security/authentication");
 const utils_1 = require("../security/utils");
 const session_1 = require("../security/session");
-const SpinalRedisMiddleware_1 = require("../middlewares/SpinalRedisMiddleware");
+const SpinalRedisMiddleware_1 = __importDefault(require("../middlewares/SpinalRedisMiddleware"));
 const ADMIN_APPS = require("../defaultApps/adminApps.json");
 const redisServiceInstance = SpinalRedisMiddleware_1.default.getInstance();
 const serviceInstance = services_1.AuthentificationService.getInstance();

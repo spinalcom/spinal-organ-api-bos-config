@@ -36,6 +36,9 @@ const apiServerVersion = require("spinal-organ-api-server/package.json").version
 const bosConfigVersion = require("../package.json").version;
 async function initExpress() {
     var app = express();
+    // Express 5 parses the query string with the "simple" parser by default; keep the
+    // Express 4 one (?a[b]=1, ?a[]=1) for these routes and the ones of spinal-organ-api-server
+    app.set("query parser", "extended");
     app.use((_req, res, next) => {
         res.setHeader("X-API-Version", apiServerVersion);
         res.setHeader("X-API-BOS-CONFIG-Version", bosConfigVersion);

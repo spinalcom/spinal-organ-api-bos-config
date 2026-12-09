@@ -1,4 +1,4 @@
-import * as express from "express";
+import express = require("express");
 export declare function expressAuthentication(request: express.Request, securityName?: string, scopes?: string[]): Promise<string>;
 export declare function isAdminOrHasAccessToAdminApp(request: express.Request, adminAppName?: string | string[]): Promise<boolean>;
 export declare function checkIfItIsAdmin(request: express.Request): Promise<boolean>;

@@ -1,4 +1,4 @@
-import * as express from "express";
+import express = require("express");
 import { ValidateError } from "tsoa";
 export declare function useHubProxy(app: express.Express): void;
 export declare function useClientMiddleWare(app: express.Express): void;
@@ -23,6 +23,13 @@ export declare function initSwagger(app: express.Express): void;
 export declare function injectAdminRoutesIntoApiDocs(routeKeys?: string[]): void;
 export declare function useApiMiddleWare(app: express.Express): void;
 export declare function errorHandler(err: unknown, req: express.Request, res: express.Response, next: express.NextFunction): express.Response | void;
+/**
+ * Last error handler, after the routes of spinal-organ-api-server (call it after
+ * runServerRest). Express 5 hands the rejections of async routes to the error
+ * handlers: one that comes after the route already answered (a route answering
+ * twice) is only logged, the others get the answer of errorHandler.
+ */
+export declare function finalErrorHandler(err: unknown, req: express.Request, res: express.Response, next: express.NextFunction): express.Response | void;
 export declare function _formatValidationError(err: ValidateError): {
     message: string;
     details: import("tsoa").FieldErrors;

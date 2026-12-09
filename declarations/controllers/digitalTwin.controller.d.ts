@@ -1,5 +1,5 @@
 import { Controller } from "tsoa";
-import * as express from "express";
+import express = require("express");
 export declare class DigitaltwinController extends Controller {
     constructor();
     addDigitalTwin(req: express.Request, data: {

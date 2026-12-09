@@ -1,3 +1,4 @@
+"use strict";
 // /*
 //  * Copyright 2022 SpinalCom - www.spinalcom.com
 //  * 
@@ -21,6 +22,7 @@
 //  * with this file. If not, see
 //  * <http://resources.spinalcom.com/licenses.pdf>.
 //  */
+Object.defineProperty(exports, "__esModule", { value: true });
 // import { SpinalNode } from "spinal-env-viewer-graph-service";
 // export async function removeNodeReferences(node: SpinalNode, referenceNode?: SpinalNode): Promise<boolean> {
 //     try {

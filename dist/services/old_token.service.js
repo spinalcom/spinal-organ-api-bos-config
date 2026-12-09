@@ -22,6 +22,9 @@
  * with this file. If not, see
  * <http://resources.spinalcom.com/licenses.pdf>.
  */
+var __importDefault = (this && this.__importDefault) || function (mod) {
+    return (mod && mod.__esModule) ? mod : { "default": mod };
+};
 Object.defineProperty(exports, "__esModule", { value: true });
 exports.TokenService = void 0;
 const spinal_env_viewer_graph_service_1 = require("spinal-env-viewer-graph-service");
@@ -33,7 +36,7 @@ const jwt = require("jsonwebtoken");
 const globalCache = require("global-cache");
 const cron = require("node-cron");
 const authentification_service_1 = require("./authentification.service");
-const axios_1 = require("axios");
+const axios_1 = __importDefault(require("axios"));
 const ApplicationAuthUtils_1 = require("../utils/ApplicationAuthUtils");
 const UserAuthUtils_1 = require("../utils/UserAuthUtils");
 class TokenService {
