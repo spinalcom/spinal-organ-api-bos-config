@@ -38,6 +38,10 @@ const bosConfigVersion = require("../package.json").version;
 export async function initExpress() {
 	var app = express();
 
+	// Express 5 parses the query string with "simple" by default : keep the
+	// "extended" parser of Express 4 (objects and arrays, e.g. ?a[b]=1)
+	app.set("query parser", "extended");
+
 	app.use((_req, res, next) => {
 		res.setHeader("X-API-Version", apiServerVersion);
 		res.setHeader("X-API-BOS-CONFIG-Version", bosConfigVersion);

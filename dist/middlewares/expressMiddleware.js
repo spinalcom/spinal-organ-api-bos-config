@@ -207,8 +207,21 @@ function useApiMiddleWare(app) {
     });
     // app.use(express.json());
     app.use(bodyParser.urlencoded({ extended: true }));
+    // body-parser 2 leaves req.body undefined when no parser read the body ;
+    // body-parser 1 gave {}, which the routes expect
+    app.use((req, res, next) => {
+        if (req.body === undefined)
+            req.body = {};
+        next();
+    });
 }
 function errorHandler(err, req, res, next) {
+    // an error raised after the route has answered : nothing more can be sent
+    // (Express 5 would close the connection), log it only
+    if (res.headersSent) {
+        console.error("[error after the response]", req.method, req.originalUrl, err instanceof Error ? err.message : err);
+        return;
+    }
     if (err instanceof tsoa_1.ValidateError) {
         return res.status(constant_1.HTTP_CODES.BAD_REQUEST).send(_formatValidationError(err));
     }

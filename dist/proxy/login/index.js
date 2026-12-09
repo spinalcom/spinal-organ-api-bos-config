@@ -76,7 +76,7 @@ async function useLoginProxy(app) {
         }
     });
     app.get("/getTokenByRef/:ref", async (req, res, next) => {
-        const cookiesId = req.params.ref;
+        const cookiesId = req.params.ref; // a ":ref" parameter is always a string
         if (!cookiesId)
             return res.status(constant_1.HTTP_CODES.BAD_REQUEST).send({ status: constant_1.HTTP_CODES.BAD_REQUEST, message: "No id provided" });
         const dataFromRedis = await SpinalRedisMiddleware_1.default.getInstance().get(cookiesId);

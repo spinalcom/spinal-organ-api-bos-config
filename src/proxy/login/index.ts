@@ -92,7 +92,7 @@ export async function useLoginProxy(app: express.Application) {
 	});
 
 	app.get("/getTokenByRef/:ref", async (req: express.Request, res: express.Response, next: express.NextFunction) => {
-		const cookiesId = req.params.ref;
+		const cookiesId = req.params.ref as string; // a ":ref" parameter is always a string
 
 		if (!cookiesId) return res.status(HTTP_CODES.BAD_REQUEST).send({ status: HTTP_CODES.BAD_REQUEST, message: "No id provided" });
 
