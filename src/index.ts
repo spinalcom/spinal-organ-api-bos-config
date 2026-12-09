@@ -67,7 +67,7 @@ configServiceInstance
     } catch (err) {
       console.error("Error getting graph:", err);
     }
-    const log_body = Number(process.env.LOG_BODY) == 1 ? true : false;
+    const log_body = ["1", "true", "yes"].includes((process.env.LOG_BODY || "").trim().toLowerCase());
 
     // create server + listen
     if (process.env.RUN_STARTUP_TASK === "1") {

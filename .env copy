@@ -62,7 +62,8 @@ SSL_KEY_PATH=""
 # the root of the project
 PATH_DIR_STATIC_HTML=".browser_organs"
 
-# Log the body of the requests | 1 logs them, anything else does not | default 0
+# Log the body of the requests | 1, true or yes logs them, anything else
+# does not | default unset (not logged)
 LOG_BODY=0
 
 
