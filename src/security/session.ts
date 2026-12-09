@@ -1,4 +1,4 @@
-import * as express from "express";
+import express = require("express");
 
 const COOKIE_NAME_PATTERN = /^[A-Za-z0-9_-]+$/;
 

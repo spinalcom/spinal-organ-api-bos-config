@@ -22,8 +22,8 @@
  * <http://resources.spinalcom.com/licenses.pdf>.
  */
 
-import * as dotenv from 'dotenv';
-import * as path from 'path';
+import dotenv = require('dotenv');
+import path = require('path');
 
 dotenv.config();
 export const BASE_URI: string = `/v1`;

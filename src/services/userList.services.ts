@@ -28,8 +28,8 @@ import { USER_LIST_CONTEXT_TYPE, USER_LIST_CONTEXT_NAME, ADMIN_USERNAME, PTR_LST
 import { IUserCredential, IUserInfo, IUserToken } from "../interfaces";
 import { configServiceInstance } from "./configFile.service";
 import { Model } from "spinal-core-connectorjs_type";
-import * as fileLog from "log-to-file";
-import * as path from "path";
+import fileLog = require("log-to-file");
+import path = require("path");
 import { TokenService } from "./token.service";
 import { UserProfileService } from "./userProfile.service";
 import { AppService } from "./apps.service";

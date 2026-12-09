@@ -22,7 +22,7 @@
  * <http://resources.spinalcom.com/licenses.pdf>.
  */
 
-import * as express from "express";
+import express = require("express");
 import { SpinalNode } from "spinal-env-viewer-graph-service";
 import { AppProfileService } from "../services/appProfile.service";
 import { APIService } from "../services/apis.service";

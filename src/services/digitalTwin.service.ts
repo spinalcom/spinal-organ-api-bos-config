@@ -25,7 +25,7 @@
 import { SpinalContext, SpinalGraph, SpinalNode } from "spinal-env-viewer-graph-service";
 import { configServiceInstance } from "./configFile.service";
 import { spinalCore, Ptr } from "spinal-core-connectorjs_type";
-import * as path from "path";
+import path = require("path");
 import { CONTEXT_TO_DIGITALTWIN_RELATION_NAME, DIGITALTWIN_CONTEXT_NAME, DIGITALTWIN_CONTEXT_TYPE, DIGITALTWIN_TYPE, PORTOFOLIO_CONTEXT_NAME, PTR_LST_TYPE } from "../constant";
 import { AdminProfileService } from "./adminProfile.service";
 import SpinalAPIMiddleware from "../middlewares/SpinalAPIMiddleware";

@@ -25,10 +25,10 @@
 import { DigitalTwinService } from "../services";
 import { HTTP_CODES, SECURITY_MESSAGES, SECURITY_NAME } from "../constant";
 import { Body, Controller, Delete, Get, Path, Post, Put, Query, Request, Route, Security, Tags } from "tsoa";
-import * as express from "express";
+import express = require("express");
 import { isAdminOrHasAccessToAdminApp } from "../security/authentication";
 import { AuthError } from "../security/AuthError";
-import * as ADMIN_APPS from "../defaultApps/adminApps.json";
+import ADMIN_APPS = require("../defaultApps/adminApps.json");
 
 const serviceInstance = DigitalTwinService.getInstance();
 

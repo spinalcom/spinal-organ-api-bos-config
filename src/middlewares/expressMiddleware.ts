@@ -23,16 +23,16 @@
  */
 
 import cors = require("cors");
-import * as express from "express";
-import * as path from "path";
+import express = require("express");
+import path = require("path");
 import { HTTP_CODES, SECURITY_NAME, routesToProxy } from "../constant";
 var proxy = require("express-http-proxy");
-import * as swaggerUi from "swagger-ui-express";
+import swaggerUi = require("swagger-ui-express");
 import { ValidateError } from "tsoa";
 import { AuthError } from "../security/AuthError";
 import { checkBeforeRedirectToApi } from "../security/authentication";
-import * as swaggerJSON from "../swagger/swagger.json";
-import * as bodyParser from "body-parser";
+import swaggerJSON = require("../swagger/swagger.json");
+import bodyParser = require("body-parser");
 import { IDocsLogin, useDocsAuth } from "../security/docsAuth";
 import { AuthentificationService, TokenService, UserListService } from "../services";
 import { AdminProfileService } from "../services/adminProfile.service";
@@ -141,8 +141,8 @@ export function initSwagger(app: express.Express) {
 	// return res.send(swaggerUi.generateHTML(await import("../swagger/swagger.json"), swaggerOption))
 	// });
 
-	app.use("/admin_docs", swaggerUi.serve, async (req, res, next) => {
-		return swaggerUi.setup(await import("../swagger/swagger.json"), swaggerOption)(req, res, next);
+	app.use("/admin_docs", swaggerUi.serve, (req, res, next) => {
+		return swaggerUi.setup(swaggerJSON, swaggerOption)(req, res, next);
 	});
 }
 
@@ -228,6 +228,12 @@ export function useApiMiddleWare(app: express.Express) {
 
 	// app.use(express.json());
 	app.use(bodyParser.urlencoded({ extended: true }));
+	// body-parser 2 leaves req.body undefined when nothing was parsed (no body, another
+	// content type); the routes were written for the {} of body-parser 1
+	app.use((req, _res, next) => {
+		if (req.body === undefined) req.body = {};
+		next();
+	});
 }
 
 export function errorHandler(err: unknown, req: express.Request, res: express.Response, next: express.NextFunction): express.Response | void {
@@ -246,6 +252,20 @@ export function errorHandler(err: unknown, req: express.Request, res: express.Re
 	}
 
 	next();
+}
+
+/**
+ * Last error handler, after the routes of spinal-organ-api-server (call it after
+ * runServerRest). Express 5 hands the rejections of async routes to the error
+ * handlers: one that comes after the route already answered (a route answering
+ * twice) is only logged, the others get the answer of errorHandler.
+ */
+export function finalErrorHandler(err: unknown, req: express.Request, res: express.Response, next: express.NextFunction): express.Response | void {
+	if (res.headersSent) {
+		console.error(`error after the answer to ${req.method} ${req.originalUrl}:`, (err as any)?.message ?? err);
+		return;
+	}
+	return errorHandler(err, req, res, next);
 }
 
 export function _formatValidationError(err: ValidateError) {

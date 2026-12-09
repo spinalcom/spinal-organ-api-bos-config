@@ -22,9 +22,9 @@
  * <http://resources.spinalcom.com/licenses.pdf>.
  */
 
-import * as fs from "fs";
-import * as path from "path";
-import * as config from './config.json'
+import fs = require("fs");
+import path = require("path");
+import config = require('./config.json');
 
 
 export class APIException {

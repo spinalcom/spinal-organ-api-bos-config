@@ -22,7 +22,7 @@
  * <http://resources.spinalcom.com/licenses.pdf>.
  */
 
-import * as express from "express";
+import express = require("express");
 import { APP_PROFILE_TYPE, SECURITY_MESSAGES, SECURITY_NAME, USER_TYPES } from "../constant";
 import { AppProfileService, AuthentificationService, TokenService, UserProfileService } from "../services";
 import { profileHasAccessToApi, getToken } from "./utils";

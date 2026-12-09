@@ -2,7 +2,10 @@
   "compilerOptions": {
     "rootDir": "./src",
     "target": "ES2022",
-    "module": "commonjs",
+    "module": "node20",
+    "moduleResolution": "node16",
+    "strict": false,
+    "types": ["node"],
     "noImplicitAny": false,
     "noImplicitReturns": false,
     "noImplicitThis": true,

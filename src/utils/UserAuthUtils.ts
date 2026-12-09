@@ -3,7 +3,7 @@ import { IBosCredential } from "../interfaces"
 import { AuthentificationService, TokenService } from "../services"
 import { SpinalContext, SpinalGraphService, SpinalNode } from "spinal-env-viewer-graph-service"
 import { CONTEXT_TO_ADMIN_USER_RELATION, CONTEXT_TO_USER_RELATION_NAME, PTR_LST_TYPE, TOKEN_RELATION_NAME } from "../constant"
-import * as bcrypt from "bcrypt"
+import bcrypt = require("bcrypt");
 
 export async function _addUserToContext(context: SpinalContext, info: { [key: string]: any }, element?: spinal.Model, isAdmin: boolean = false): Promise<SpinalNode> {
     const users = await context.getChildrenInContext();

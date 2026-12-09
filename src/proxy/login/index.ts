@@ -1,4 +1,4 @@
-import * as express from "express";
+import express = require("express");
 import { AuthentificationService, UserListService } from "../../services";
 import { HTTP_CODES } from "../../constant";
 import { isAllowedBrowserOrigin, setSessionCookie } from "../../security/session";

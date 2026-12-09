@@ -24,7 +24,7 @@
 
 import { SpinalNode } from "spinal-model-graph";
 import { AppService } from "../services";
-import * as ADMIN_APPS from "./adminApps.json";
+import ADMIN_APPS = require("./adminApps.json");
 
 export function createDefaultAdminApps() {
 	const adminApps = Object.values(ADMIN_APPS);

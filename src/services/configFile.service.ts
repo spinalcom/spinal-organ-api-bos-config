@@ -22,7 +22,7 @@
  * <http://resources.spinalcom.com/licenses.pdf>.
  */
 
-import * as path from "path";
+import path = require("path");
 import { spinalCore } from "spinal-core-connectorjs_type";
 import { SpinalGraph, SpinalContext } from "spinal-model-graph";
 import { CONFIG_DEFAULT_NAME, CONFIG_FILE_MODEl_TYPE, CONFIG_DEFAULT_DIRECTORY_PATH } from "../constant";

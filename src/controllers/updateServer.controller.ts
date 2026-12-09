@@ -1,10 +1,10 @@
 import { Controller, Post, Request, Route, Security, Tags } from "tsoa";
-import * as express from "express";
+import express = require("express");
 import { exec } from "child_process";
 import { HTTP_CODES, SECURITY_MESSAGES, SECURITY_NAME } from "../constant";
 import { checkIfItIsAdmin, isAdminOrHasAccessToAdminApp } from "../security/authentication";
 import { AuthError } from "../security/AuthError";
-import * as ADMIN_APPS from "../defaultApps/adminApps.json";
+import ADMIN_APPS = require("../defaultApps/adminApps.json");
 @Route("/api/v1")
 @Tags("Server")
 export class UpdateServerController extends Controller {

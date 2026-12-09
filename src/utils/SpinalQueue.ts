@@ -21,7 +21,7 @@
  * with this file. If not, see
  * <http://resources.spinalcom.com/licenses.pdf>.
  */
-import * as lodash from 'lodash';
+import lodash = require('lodash');
 import {EventEmitter} from 'events';
 
 export enum Events {

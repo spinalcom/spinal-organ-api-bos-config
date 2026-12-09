@@ -23,7 +23,7 @@
  */
 
 import { AuthentificationService, TokenService, UserListService } from "../services";
-import * as express from "express";
+import express = require("express");
 import { HTTP_CODES, SECURITY_MESSAGES, SECURITY_NAME } from "../constant";
 import { Body, Route, Tags, Controller, Post, Get, Put, Delete, Security, Request } from "tsoa";
 import { IAdmin, IAdminCredential, IAppCredential, IApplicationToken, IOAuth2Credential, IBosCredential, IUserCredential, IUserToken } from "../interfaces";
@@ -32,7 +32,7 @@ import { checkAndGetTokenInfo, checkIfItIsAdmin, checkIfItIsAuthPlateform, isAdm
 import { getToken } from "../security/utils";
 import { AUTH_COOKIE_NAME, clearSessionCookie, isAllowedBrowserOrigin, setSessionCookie } from "../security/session";
 import SpinalRedisMiddleware from "../middlewares/SpinalRedisMiddleware";
-import * as ADMIN_APPS from "../defaultApps/adminApps.json";
+import ADMIN_APPS = require("../defaultApps/adminApps.json");
 
 const redisServiceInstance = SpinalRedisMiddleware.getInstance();
 const serviceInstance = AuthentificationService.getInstance();

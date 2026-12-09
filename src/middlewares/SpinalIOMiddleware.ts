@@ -26,7 +26,7 @@ import { FileSystem } from "spinal-core-connectorjs";
 import { ISpinalIOMiddleware, IConfig } from "spinal-organ-api-pubsub";
 import SpinalAPIMiddleware from "./SpinalAPIMiddleware";
 import { Socket, Server } from "socket.io";
-import * as express from "express";
+import express = require("express");
 import { SpinalContext, SpinalGraph, SpinalNode, SpinalGraphService } from "spinal-env-viewer-graph-service";
 import { SECURITY_MESSAGES } from "../constant";
 import { TokenService, WebsocketLogsService } from "../services";

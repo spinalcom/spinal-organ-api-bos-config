@@ -22,7 +22,7 @@
  * <http://resources.spinalcom.com/licenses.pdf>.
  */
 
-import * as express from "express";
+import express = require("express");
 import { DOCS_AUTH_COOKIE_NAME } from "./session";
 
 /**

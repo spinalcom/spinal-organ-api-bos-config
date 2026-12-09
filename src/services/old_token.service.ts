@@ -27,10 +27,10 @@ import { TOKEN_LIST_CONTEXT_TYPE, TOKEN_LIST_CONTEXT_NAME, TOKEN_TYPE, PTR_LST_T
 import { configServiceInstance } from "./configFile.service";
 import { Model } from "spinal-core-connectorjs_type";
 import { AdminProfileService } from "./adminProfile.service";
-import * as jwt from "jsonwebtoken";
-import * as globalCache from "global-cache";
+import jwt = require("jsonwebtoken");
+import globalCache = require("global-cache");
 import { IApplicationToken, IUserToken } from "../interfaces";
-import * as cron from "node-cron";
+import cron = require("node-cron");
 import { AuthentificationService } from "./authentification.service";
 import axios from "axios";
 import { UserListService } from "./userList.services";
