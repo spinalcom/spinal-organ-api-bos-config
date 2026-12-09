@@ -22,6 +22,42 @@
  * with this file. If not, see
  * <http://resources.spinalcom.com/licenses.pdf>.
  */
+var __createBinding = (this && this.__createBinding) || (Object.create ? (function(o, m, k, k2) {
+    if (k2 === undefined) k2 = k;
+    var desc = Object.getOwnPropertyDescriptor(m, k);
+    if (!desc || ("get" in desc ? !m.__esModule : desc.writable || desc.configurable)) {
+      desc = { enumerable: true, get: function() { return m[k]; } };
+    }
+    Object.defineProperty(o, k2, desc);
+}) : (function(o, m, k, k2) {
+    if (k2 === undefined) k2 = k;
+    o[k2] = m[k];
+}));
+var __setModuleDefault = (this && this.__setModuleDefault) || (Object.create ? (function(o, v) {
+    Object.defineProperty(o, "default", { enumerable: true, value: v });
+}) : function(o, v) {
+    o["default"] = v;
+});
+var __importStar = (this && this.__importStar) || (function () {
+    var ownKeys = function(o) {
+        ownKeys = Object.getOwnPropertyNames || function (o) {
+            var ar = [];
+            for (var k in o) if (Object.prototype.hasOwnProperty.call(o, k)) ar[ar.length] = k;
+            return ar;
+        };
+        return ownKeys(o);
+    };
+    return function (mod) {
+        if (mod && mod.__esModule) return mod;
+        var result = {};
+        if (mod != null) for (var k = ownKeys(mod), i = 0; i < k.length; i++) if (k[i] !== "default") __createBinding(result, mod, k[i]);
+        __setModuleDefault(result, mod);
+        return result;
+    };
+})();
+var __importDefault = (this && this.__importDefault) || function (mod) {
+    return (mod && mod.__esModule) ? mod : { "default": mod };
+};
 Object.defineProperty(exports, "__esModule", { value: true });
 exports.useHubProxy = useHubProxy;
 exports.useClientMiddleWare = useClientMiddleWare;
@@ -34,21 +70,21 @@ exports._formatValidationError = _formatValidationError;
 exports.authenticateMiddleware = authenticateMiddleware;
 exports.authenticateRequest = authenticateRequest;
 const cors = require("cors");
-const express = require("express");
-const path = require("path");
+const express = __importStar(require("express"));
+const path = __importStar(require("path"));
 const constant_1 = require("../constant");
 var proxy = require("express-http-proxy");
-const swaggerUi = require("swagger-ui-express");
+const swaggerUi = __importStar(require("swagger-ui-express"));
 const tsoa_1 = require("tsoa");
 const AuthError_1 = require("../security/AuthError");
 const authentication_1 = require("../security/authentication");
-const swaggerJSON = require("../swagger/swagger.json");
-const bodyParser = require("body-parser");
+const swagger_json_1 = __importDefault(require("../swagger/swagger.json"));
+const bodyParser = __importStar(require("body-parser"));
 const docsAuth_1 = require("../security/docsAuth");
 const services_1 = require("../services");
 const adminProfile_service_1 = require("../services/adminProfile.service");
-const SpinalRedisMiddleware_1 = require("./SpinalRedisMiddleware");
-const adminRoutes = Object.keys(swaggerJSON.paths);
+const SpinalRedisMiddleware_1 = __importDefault(require("./SpinalRedisMiddleware"));
+const adminRoutes = Object.keys(swagger_json_1.default.paths);
 const swaggerOption = {
     swaggerOptions: {
         swaggerDefinition: {
@@ -140,7 +176,7 @@ function initSwagger(app) {
     // return res.send(swaggerUi.generateHTML(await import("../swagger/swagger.json"), swaggerOption))
     // });
     app.use("/admin_docs", swaggerUi.serve, async (req, res, next) => {
-        return swaggerUi.setup(await Promise.resolve().then(() => require("../swagger/swagger.json")), swaggerOption)(req, res, next);
+        return swaggerUi.setup(swagger_json_1.default, swaggerOption)(req, res, next);
     });
 }
 /**
@@ -161,7 +197,7 @@ function injectAdminRoutesIntoApiDocs(routeKeys = ["/api/v1/auth"]) {
         return;
     }
     const target = getSwaggerDocs();
-    const source = swaggerJSON;
+    const source = swagger_json_1.default;
     if (!target || typeof target !== "object")
         return;
     target.paths ??= {};

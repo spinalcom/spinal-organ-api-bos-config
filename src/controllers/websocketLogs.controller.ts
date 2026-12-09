@@ -28,7 +28,7 @@ import * as express from "express";
 import { checkIfItIsAdmin, isAdminOrHasAccessToAdminApp } from "../security/authentication";
 import { AuthError } from "../security/AuthError";
 import { SpinalServiceLog } from "spinal-service-pubsub-logs";
-import * as ADMIN_APPS from "../defaultApps/adminApps.json";
+import ADMIN_APPS from "../defaultApps/adminApps.json";
 
 @Route("/api/v1")
 @Tags("Websocket Logs")

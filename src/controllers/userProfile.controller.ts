@@ -32,7 +32,7 @@ import { AuthError } from "../security/AuthError";
 import { checkIfItIsAdmin, getProfileId, isAdminOrHasAccessToAdminApp } from "../security/authentication";
 import { AdminProfileService } from "../services/adminProfile.service";
 import { searchById } from "../utils/findNodeBySearchKey";
-import * as ADMIN_APPS from "../defaultApps/adminApps.json";
+import ADMIN_APPS from "../defaultApps/adminApps.json";
 
 const serviceInstance = UserProfileService.getInstance();
 

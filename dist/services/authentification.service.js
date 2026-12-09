@@ -22,9 +22,12 @@
  * with this file. If not, see
  * <http://resources.spinalcom.com/licenses.pdf>.
  */
+var __importDefault = (this && this.__importDefault) || function (mod) {
+    return (mod && mod.__esModule) ? mod : { "default": mod };
+};
 Object.defineProperty(exports, "__esModule", { value: true });
 exports.AuthentificationService = void 0;
-const axios_1 = require("axios");
+const axios_1 = __importDefault(require("axios"));
 const configFile_service_1 = require("./configFile.service");
 const constant_1 = require("../constant");
 const jwt = require("jsonwebtoken");

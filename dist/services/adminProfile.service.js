@@ -22,11 +22,14 @@
  * with this file. If not, see
  * <http://resources.spinalcom.com/licenses.pdf>.
  */
+var __importDefault = (this && this.__importDefault) || function (mod) {
+    return (mod && mod.__esModule) ? mod : { "default": mod };
+};
 Object.defineProperty(exports, "__esModule", { value: true });
 exports.AdminProfileService = void 0;
 const spinal_env_viewer_graph_service_1 = require("spinal-env-viewer-graph-service");
 const constant_1 = require("../constant");
-const authorization_service_1 = require("./authorization.service");
+const authorization_service_1 = __importDefault(require("./authorization.service"));
 const userProfile_service_1 = require("./userProfile.service");
 const digitalTwin_service_1 = require("./digitalTwin.service");
 const apps_service_1 = require("./apps.service");

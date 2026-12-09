@@ -31,7 +31,7 @@ import { AuthError } from "../security/AuthError";
 import { checkAndGetTokenInfo, getProfileId, isAdminOrHasAccessToAdminApp } from "../security/authentication";
 import { ISubApp } from "../interfaces/ISubApp";
 import { searchById, searchByNameOrId } from "../utils/findNodeBySearchKey";
-import * as ADMIN_APPS from "../defaultApps/adminApps.json";
+import ADMIN_APPS from "../defaultApps/adminApps.json";
 
 const appServiceInstance = AppService.getInstance();
 

@@ -1,12 +1,15 @@
 "use strict";
+var __importDefault = (this && this.__importDefault) || function (mod) {
+    return (mod && mod.__esModule) ? mod : { "default": mod };
+};
 Object.defineProperty(exports, "__esModule", { value: true });
 exports.authenticateApplication = authenticateApplication;
 exports._getProfileInfo = _getProfileInfo;
 exports._addUserToContext = _addUserToContext;
-const axios_1 = require("axios");
+const axios_1 = __importDefault(require("axios"));
 const constant_1 = require("../constant");
 const spinal_env_viewer_graph_service_1 = require("spinal-env-viewer-graph-service");
-const SpinalRedisMiddleware_1 = require("../middlewares/SpinalRedisMiddleware");
+const SpinalRedisMiddleware_1 = __importDefault(require("../middlewares/SpinalRedisMiddleware"));
 const redisServiceInstance = SpinalRedisMiddleware_1.default.getInstance();
 function authenticateApplication(urlAdmin, idPlateform, application, context) {
     //  throw new AuthError(`This authentication method is deprecated. Please use the new authentication method.`);

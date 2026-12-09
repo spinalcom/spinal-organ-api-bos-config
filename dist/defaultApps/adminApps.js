@@ -22,12 +22,15 @@
  * with this file. If not, see
  * <http://resources.spinalcom.com/licenses.pdf>.
  */
+var __importDefault = (this && this.__importDefault) || function (mod) {
+    return (mod && mod.__esModule) ? mod : { "default": mod };
+};
 Object.defineProperty(exports, "__esModule", { value: true });
 exports.createDefaultAdminApps = createDefaultAdminApps;
 const services_1 = require("../services");
-const ADMIN_APPS = require("./adminApps.json");
+const adminApps_json_1 = __importDefault(require("./adminApps.json"));
 function createDefaultAdminApps() {
-    const adminApps = Object.values(ADMIN_APPS);
+    const adminApps = Object.values(adminApps_json_1.default);
     return adminApps.reduce(async (prom, app) => {
         const liste = await prom;
         const node = await services_1.AppService.getInstance().createOrUpadteAdminApp(app);

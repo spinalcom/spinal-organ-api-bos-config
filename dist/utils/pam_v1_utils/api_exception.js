@@ -22,15 +22,18 @@
  * with this file. If not, see
  * <http://resources.spinalcom.com/licenses.pdf>.
  */
+var __importDefault = (this && this.__importDefault) || function (mod) {
+    return (mod && mod.__esModule) ? mod : { "default": mod };
+};
 Object.defineProperty(exports, "__esModule", { value: true });
 exports.APIException = void 0;
-const config = require("./config.json");
+const config_json_1 = __importDefault(require("./config.json"));
 class APIException {
     _code;
     _data;
     _message;
     _description;
-    _aCodes = config.RESULT_CODE;
+    _aCodes = config_json_1.default.RESULT_CODE;
     getCode() {
         return this._code;
     }

@@ -31,7 +31,7 @@ import * as express from "express";
 import { getProfileId, isAdminOrHasAccessToAdminApp } from "../security/authentication";
 import { AuthError } from "../security/AuthError";
 import { AdminProfileService } from "../services/adminProfile.service";
-import * as ADMIN_APPS from "../defaultApps/adminApps.json";
+import ADMIN_APPS from "../defaultApps/adminApps.json";
 
 const serviceInstance = AppProfileService.getInstance();
 

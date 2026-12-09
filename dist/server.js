@@ -1,4 +1,7 @@
 "use strict";
+var __importDefault = (this && this.__importDefault) || function (mod) {
+    return (mod && mod.__esModule) ? mod : { "default": mod };
+};
 Object.defineProperty(exports, "__esModule", { value: true });
 exports.initExpress = initExpress;
 exports.initServer = initServer;
@@ -25,8 +28,8 @@ exports.initServer = initServer;
  * with this file. If not, see
  * <http://resources.spinalcom.com/licenses.pdf>.
  */
-const express = require("express");
-const morgan = require("morgan");
+const express_1 = __importDefault(require("express"));
+const morgan_1 = __importDefault(require("morgan"));
 const routes_1 = require("./routes");
 const https_1 = require("https");
 const fs_1 = require("fs");
@@ -35,7 +38,7 @@ const login_1 = require("./proxy/login");
 const apiServerVersion = require("spinal-organ-api-server/package.json").version;
 const bosConfigVersion = require("../package.json").version;
 async function initExpress() {
-    var app = express();
+    var app = (0, express_1.default)();
     // Express 5 parses the query string with "simple" by default : keep the
     // "extended" parser of Express 4 (objects and arrays, e.g. ?a[b]=1)
     app.set("query parser", "extended");
@@ -44,7 +47,7 @@ async function initExpress() {
         res.setHeader("X-API-BOS-CONFIG-Version", bosConfigVersion);
         next();
     });
-    app.use(morgan("dev"));
+    app.use((0, morgan_1.default)("dev"));
     (0, expressMiddleware_1.useApiMiddleWare)(app);
     // before every route that serves the documentation
     (0, expressMiddleware_1.useDocsAuthentication)(app);

@@ -22,6 +22,9 @@
  * with this file. If not, see
  * <http://resources.spinalcom.com/licenses.pdf>.
  */
+var __importDefault = (this && this.__importDefault) || function (mod) {
+    return (mod && mod.__esModule) ? mod : { "default": mod };
+};
 Object.defineProperty(exports, "__esModule", { value: true });
 const path = require("path");
 require("dotenv").config({
@@ -32,10 +35,10 @@ const spinal_core_connectorjs_type_1 = require("spinal-core-connectorjs_type");
 const configFile_service_1 = require("./services/configFile.service");
 const server_1 = require("./server");
 const services_1 = require("./services");
-const SpinalAPIMiddleware_1 = require("./middlewares/SpinalAPIMiddleware");
+const SpinalAPIMiddleware_1 = __importDefault(require("./middlewares/SpinalAPIMiddleware"));
 const spinal_organ_api_server_1 = require("spinal-organ-api-server");
-const SpinalIOMiddleware_1 = require("./middlewares/SpinalIOMiddleware");
-const spinal_lib_organ_monitoring_1 = require("spinal-lib-organ-monitoring");
+const SpinalIOMiddleware_1 = __importDefault(require("./middlewares/SpinalIOMiddleware"));
+const spinal_lib_organ_monitoring_1 = __importDefault(require("spinal-lib-organ-monitoring"));
 // import { runStartupTask } from './bootstrap';
 const adminProfile_service_1 = require("./services/adminProfile.service");
 const spinal_organ_api_server_2 = require("spinal-organ-api-server");

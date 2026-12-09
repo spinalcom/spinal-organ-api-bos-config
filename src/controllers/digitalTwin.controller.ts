@@ -28,7 +28,7 @@ import { Body, Controller, Delete, Get, Path, Post, Put, Query, Request, Route, 
 import * as express from "express";
 import { isAdminOrHasAccessToAdminApp } from "../security/authentication";
 import { AuthError } from "../security/AuthError";
-import * as ADMIN_APPS from "../defaultApps/adminApps.json";
+import ADMIN_APPS from "../defaultApps/adminApps.json";
 
 const serviceInstance = DigitalTwinService.getInstance();
 

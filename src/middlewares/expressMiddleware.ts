@@ -31,7 +31,7 @@ import * as swaggerUi from "swagger-ui-express";
 import { ValidateError } from "tsoa";
 import { AuthError } from "../security/AuthError";
 import { checkBeforeRedirectToApi } from "../security/authentication";
-import * as swaggerJSON from "../swagger/swagger.json";
+import swaggerJSON from "../swagger/swagger.json";
 import * as bodyParser from "body-parser";
 import { IDocsLogin, useDocsAuth } from "../security/docsAuth";
 import { AuthentificationService, TokenService, UserListService } from "../services";
@@ -141,7 +141,7 @@ export function initSwagger(app: express.Express) {
 	// });
 
 	app.use("/admin_docs", swaggerUi.serve, async (req, res, next) => {
-		return swaggerUi.setup(await import("../swagger/swagger.json"), swaggerOption)(req, res, next);
+		return swaggerUi.setup(swaggerJSON, swaggerOption)(req, res, next);
 	});
 }
 

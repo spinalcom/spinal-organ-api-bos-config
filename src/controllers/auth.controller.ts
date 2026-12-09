@@ -31,7 +31,7 @@ import { AuthError } from "../security/AuthError";
 import { checkIfItIsAdmin, checkIfItIsAuthPlateform, isAdminOrHasAccessToAdminApp } from "../security/authentication";
 import { getToken } from "../security/utils";
 import SpinalRedisMiddleware from "../middlewares/SpinalRedisMiddleware";
-import * as ADMIN_APPS from "../defaultApps/adminApps.json";
+import ADMIN_APPS from "../defaultApps/adminApps.json";
 
 const redisServiceInstance = SpinalRedisMiddleware.getInstance();
 const serviceInstance = AuthentificationService.getInstance();

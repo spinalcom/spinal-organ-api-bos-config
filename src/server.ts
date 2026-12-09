@@ -21,8 +21,8 @@
  * with this file. If not, see
  * <http://resources.spinalcom.com/licenses.pdf>.
  */
-import * as express from "express";
-import * as morgan from "morgan";
+import express from "express";
+import morgan from "morgan";
 import { type Application } from "express";
 import { RegisterRoutes } from "./routes";
 import { createServer } from "https";

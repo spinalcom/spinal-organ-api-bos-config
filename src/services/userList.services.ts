@@ -28,7 +28,7 @@ import { USER_LIST_CONTEXT_TYPE, USER_LIST_CONTEXT_NAME, ADMIN_USERNAME, PTR_LST
 import { IUserCredential, IUserInfo, IUserToken } from "../interfaces";
 import { configServiceInstance } from "./configFile.service";
 import { Model } from "spinal-core-connectorjs_type";
-import * as fileLog from "log-to-file";
+import fileLog from "log-to-file";
 import * as path from "path";
 import { TokenService } from "./token.service";
 import { UserProfileService } from "./userProfile.service";

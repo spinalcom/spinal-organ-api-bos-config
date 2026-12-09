@@ -24,7 +24,7 @@
 
 import * as fs from "fs";
 import * as path from "path";
-import * as config from './config.json'
+import config from './config.json'
 
 
 export class APIException {

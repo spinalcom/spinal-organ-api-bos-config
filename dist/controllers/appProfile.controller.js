@@ -22,17 +22,53 @@
  * with this file. If not, see
  * <http://resources.spinalcom.com/licenses.pdf>.
  */
+var __createBinding = (this && this.__createBinding) || (Object.create ? (function(o, m, k, k2) {
+    if (k2 === undefined) k2 = k;
+    var desc = Object.getOwnPropertyDescriptor(m, k);
+    if (!desc || ("get" in desc ? !m.__esModule : desc.writable || desc.configurable)) {
+      desc = { enumerable: true, get: function() { return m[k]; } };
+    }
+    Object.defineProperty(o, k2, desc);
+}) : (function(o, m, k, k2) {
+    if (k2 === undefined) k2 = k;
+    o[k2] = m[k];
+}));
+var __setModuleDefault = (this && this.__setModuleDefault) || (Object.create ? (function(o, v) {
+    Object.defineProperty(o, "default", { enumerable: true, value: v });
+}) : function(o, v) {
+    o["default"] = v;
+});
 var __decorate = (this && this.__decorate) || function (decorators, target, key, desc) {
     var c = arguments.length, r = c < 3 ? target : desc === null ? desc = Object.getOwnPropertyDescriptor(target, key) : desc, d;
     if (typeof Reflect === "object" && typeof Reflect.decorate === "function") r = Reflect.decorate(decorators, target, key, desc);
     else for (var i = decorators.length - 1; i >= 0; i--) if (d = decorators[i]) r = (c < 3 ? d(r) : c > 3 ? d(target, key, r) : d(target, key)) || r;
     return c > 3 && r && Object.defineProperty(target, key, r), r;
 };
+var __importStar = (this && this.__importStar) || (function () {
+    var ownKeys = function(o) {
+        ownKeys = Object.getOwnPropertyNames || function (o) {
+            var ar = [];
+            for (var k in o) if (Object.prototype.hasOwnProperty.call(o, k)) ar[ar.length] = k;
+            return ar;
+        };
+        return ownKeys(o);
+    };
+    return function (mod) {
+        if (mod && mod.__esModule) return mod;
+        var result = {};
+        if (mod != null) for (var k = ownKeys(mod), i = 0; i < k.length; i++) if (k[i] !== "default") __createBinding(result, mod, k[i]);
+        __setModuleDefault(result, mod);
+        return result;
+    };
+})();
 var __metadata = (this && this.__metadata) || function (k, v) {
     if (typeof Reflect === "object" && typeof Reflect.metadata === "function") return Reflect.metadata(k, v);
 };
 var __param = (this && this.__param) || function (paramIndex, decorator) {
     return function (target, key) { decorator(target, key, paramIndex); }
+};
+var __importDefault = (this && this.__importDefault) || function (mod) {
+    return (mod && mod.__esModule) ? mod : { "default": mod };
 };
 Object.defineProperty(exports, "__esModule", { value: true });
 exports.AppProfileController = void 0;
@@ -40,11 +76,11 @@ const constant_1 = require("../constant");
 const services_1 = require("../services");
 const tsoa_1 = require("tsoa");
 const profileUtils_1 = require("../utils/profileUtils");
-const express = require("express");
+const express = __importStar(require("express"));
 const authentication_1 = require("../security/authentication");
 const AuthError_1 = require("../security/AuthError");
 const adminProfile_service_1 = require("../services/adminProfile.service");
-const ADMIN_APPS = require("../defaultApps/adminApps.json");
+const adminApps_json_1 = __importDefault(require("../defaultApps/adminApps.json"));
 const serviceInstance = services_1.AppProfileService.getInstance();
 let AppProfileController = class AppProfileController extends tsoa_1.Controller {
     constructor() {
@@ -52,7 +88,7 @@ let AppProfileController = class AppProfileController extends tsoa_1.Controller 
     }
     async createAppProfile(req, data) {
         try {
-            const hasAccess = await (0, authentication_1.isAdminOrHasAccessToAdminApp)(req, ADMIN_APPS.app_profiles.name);
+            const hasAccess = await (0, authentication_1.isAdminOrHasAccessToAdminApp)(req, adminApps_json_1.default.app_profiles.name);
             if (!hasAccess)
                 throw new AuthError_1.AuthError(constant_1.SECURITY_MESSAGES.UNAUTHORIZED);
             if (!data.name) {
@@ -70,7 +106,7 @@ let AppProfileController = class AppProfileController extends tsoa_1.Controller 
     }
     async getAppProfile(req, id) {
         try {
-            const hasAccess = await (0, authentication_1.isAdminOrHasAccessToAdminApp)(req, ADMIN_APPS.app_profiles.name);
+            const hasAccess = await (0, authentication_1.isAdminOrHasAccessToAdminApp)(req, adminApps_json_1.default.app_profiles.name);
             if (!hasAccess)
                 throw new AuthError_1.AuthError(constant_1.SECURITY_MESSAGES.UNAUTHORIZED);
             const data = await serviceInstance.getAppProfile(id);
@@ -88,7 +124,7 @@ let AppProfileController = class AppProfileController extends tsoa_1.Controller 
     }
     async getAllAppProfile(req) {
         try {
-            const hasAccess = await (0, authentication_1.isAdminOrHasAccessToAdminApp)(req, ADMIN_APPS.app_profiles.name);
+            const hasAccess = await (0, authentication_1.isAdminOrHasAccessToAdminApp)(req, adminApps_json_1.default.app_profiles.name);
             if (!hasAccess)
                 throw new AuthError_1.AuthError(constant_1.SECURITY_MESSAGES.UNAUTHORIZED);
             const nodes = (await serviceInstance.getAllAppProfile()) || [];
@@ -102,7 +138,7 @@ let AppProfileController = class AppProfileController extends tsoa_1.Controller 
     }
     async updateAppProfile(req, id, data) {
         try {
-            const hasAccess = await (0, authentication_1.isAdminOrHasAccessToAdminApp)(req, ADMIN_APPS.app_profiles.name);
+            const hasAccess = await (0, authentication_1.isAdminOrHasAccessToAdminApp)(req, adminApps_json_1.default.app_profiles.name);
             if (!hasAccess)
                 throw new AuthError_1.AuthError(constant_1.SECURITY_MESSAGES.UNAUTHORIZED);
             const node = await serviceInstance.updateAppProfile(id, data);
@@ -120,7 +156,7 @@ let AppProfileController = class AppProfileController extends tsoa_1.Controller 
     }
     async deleteAppProfile(req, id) {
         try {
-            const hasAccess = await (0, authentication_1.isAdminOrHasAccessToAdminApp)(req, ADMIN_APPS.app_profiles.name);
+            const hasAccess = await (0, authentication_1.isAdminOrHasAccessToAdminApp)(req, adminApps_json_1.default.app_profiles.name);
             if (!hasAccess)
                 throw new AuthError_1.AuthError(constant_1.SECURITY_MESSAGES.UNAUTHORIZED);
             await serviceInstance.deleteAppProfile(id);
@@ -135,7 +171,7 @@ let AppProfileController = class AppProfileController extends tsoa_1.Controller 
     //////////////////////////////////////////////////////////////////////////
     async authorizeProfileToAccessContext(req, profileId, data) {
         try {
-            const hasAccess = await (0, authentication_1.isAdminOrHasAccessToAdminApp)(req, ADMIN_APPS.app_profiles.name);
+            const hasAccess = await (0, authentication_1.isAdminOrHasAccessToAdminApp)(req, adminApps_json_1.default.app_profiles.name);
             if (!hasAccess)
                 throw new AuthError_1.AuthError(constant_1.SECURITY_MESSAGES.UNAUTHORIZED);
             const contexts = await serviceInstance.authorizeProfileToAccessContext(profileId, data.contextIds, data.digitalTwinId);
@@ -153,7 +189,7 @@ let AppProfileController = class AppProfileController extends tsoa_1.Controller 
     }
     async authorizeProfileToAccessApis(req, profileId, data) {
         try {
-            const hasAccess = await (0, authentication_1.isAdminOrHasAccessToAdminApp)(req, ADMIN_APPS.app_profiles.name);
+            const hasAccess = await (0, authentication_1.isAdminOrHasAccessToAdminApp)(req, adminApps_json_1.default.app_profiles.name);
             if (!hasAccess)
                 throw new AuthError_1.AuthError(constant_1.SECURITY_MESSAGES.UNAUTHORIZED);
             const apis = await serviceInstance.authorizeProfileToAccessApis(profileId, data.apiIds);
@@ -171,7 +207,7 @@ let AppProfileController = class AppProfileController extends tsoa_1.Controller 
     }
     async unauthorizeProfileToAccessContext(req, profileId, data) {
         try {
-            const hasAccess = await (0, authentication_1.isAdminOrHasAccessToAdminApp)(req, ADMIN_APPS.app_profiles.name);
+            const hasAccess = await (0, authentication_1.isAdminOrHasAccessToAdminApp)(req, adminApps_json_1.default.app_profiles.name);
             if (!hasAccess)
                 throw new AuthError_1.AuthError(constant_1.SECURITY_MESSAGES.UNAUTHORIZED);
             const contexts = await serviceInstance.unauthorizeProfileToAccessContext(profileId, data.contextIds, data.digitalTwinId);
@@ -189,7 +225,7 @@ let AppProfileController = class AppProfileController extends tsoa_1.Controller 
     }
     async unauthorizeProfileToAccessApis(req, profileId, data) {
         try {
-            const hasAccess = await (0, authentication_1.isAdminOrHasAccessToAdminApp)(req, ADMIN_APPS.app_profiles.name);
+            const hasAccess = await (0, authentication_1.isAdminOrHasAccessToAdminApp)(req, adminApps_json_1.default.app_profiles.name);
             if (!hasAccess)
                 throw new AuthError_1.AuthError(constant_1.SECURITY_MESSAGES.UNAUTHORIZED);
             const apis = await serviceInstance.unauthorizeProfileToAccessApis(profileId, data.apiIds);
@@ -207,7 +243,7 @@ let AppProfileController = class AppProfileController extends tsoa_1.Controller 
     }
     async profileHasAccessToContext(req, profileId, contextId, digitalTwinId) {
         try {
-            const hasAccess = await (0, authentication_1.isAdminOrHasAccessToAdminApp)(req, ADMIN_APPS.app_profiles.name);
+            const hasAccess = await (0, authentication_1.isAdminOrHasAccessToAdminApp)(req, adminApps_json_1.default.app_profiles.name);
             if (!hasAccess)
                 throw new AuthError_1.AuthError(constant_1.SECURITY_MESSAGES.UNAUTHORIZED);
             const hasAccessToContext = await serviceInstance.profileHasAccessToContext(profileId, contextId, digitalTwinId);
@@ -221,7 +257,7 @@ let AppProfileController = class AppProfileController extends tsoa_1.Controller 
     }
     async profileHasAccessToApi(req, profileId, apiId) {
         try {
-            const hasAccess = await (0, authentication_1.isAdminOrHasAccessToAdminApp)(req, ADMIN_APPS.app_profiles.name);
+            const hasAccess = await (0, authentication_1.isAdminOrHasAccessToAdminApp)(req, adminApps_json_1.default.app_profiles.name);
             if (!hasAccess)
                 throw new AuthError_1.AuthError(constant_1.SECURITY_MESSAGES.UNAUTHORIZED);
             const hasAccessToApi = await serviceInstance.profileHasAccessToApi(profileId, apiId);
@@ -250,7 +286,7 @@ let AppProfileController = class AppProfileController extends tsoa_1.Controller 
     }
     async getAuthorizedApis(req, profileId) {
         try {
-            const hasAccess = await (0, authentication_1.isAdminOrHasAccessToAdminApp)(req, ADMIN_APPS.app_profiles.name);
+            const hasAccess = await (0, authentication_1.isAdminOrHasAccessToAdminApp)(req, adminApps_json_1.default.app_profiles.name);
             if (!hasAccess)
                 throw new AuthError_1.AuthError(constant_1.SECURITY_MESSAGES.UNAUTHORIZED);
             const contexts = await serviceInstance.getAuthorizedApis(profileId);

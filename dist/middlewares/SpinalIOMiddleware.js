@@ -22,8 +22,11 @@
  * with this file. If not, see
  * <http://resources.spinalcom.com/licenses.pdf>.
  */
+var __importDefault = (this && this.__importDefault) || function (mod) {
+    return (mod && mod.__esModule) ? mod : { "default": mod };
+};
 Object.defineProperty(exports, "__esModule", { value: true });
-const SpinalAPIMiddleware_1 = require("./SpinalAPIMiddleware");
+const SpinalAPIMiddleware_1 = __importDefault(require("./SpinalAPIMiddleware"));
 const spinal_env_viewer_graph_service_1 = require("spinal-env-viewer-graph-service");
 const constant_1 = require("../constant");
 const services_1 = require("../services");
