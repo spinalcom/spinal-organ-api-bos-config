@@ -70,6 +70,10 @@ SNAPSHOT_AFTER_PRELOAD=1     # OPTIONAL | default 1 | write the node snapshot af
 The roles are worked out from `PM2_INSTANCES` : after a `pm2 scale`, update it
 in the .env too.
 
+Without PM2 (Docker for instance), set `STARTUP_ROLE=fast` or
+`STARTUP_ROLE=preload` on each service instead : it takes precedence over the
+PM2 index. Share the `snapshots/` folder between the services (a volume).
+
 After it's launched in pm2 you can change the number of instances via
 
 ```bash
