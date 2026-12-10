@@ -222,16 +222,5 @@
 				"description": "An error occured from the database. Cannot apply the action requested"
 			}
 		]
-	},
-	"PARAMS": {
-		"email": {
-			"protocol": "SMTP",
-			"server": "smtp.gmail.com",
-			"username": "noreply@spinalcom.com",
-			"password": "SPINAL*PAM*2021!",
-			"port": "587",
-			"security": "SSL",
-			"sender": "noreply@spinalcom.com"
-		}
 	}
 }

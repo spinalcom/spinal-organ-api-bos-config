@@ -31,9 +31,6 @@ export const API_URI: string = process.env.API_URI || 'http://localhost:8082';
 export const CONFIG_PATH: string = path.resolve(__dirname, 'config/');
 export const PORT = normalizePort(process.env.HTTPS_PORT || 3005);
 export const DEV_PORT = normalizePort(process.env.HTTP_PORT || 8082);
-export const DEV_IP = '192.168.1.4';
-export const PROD_IP = '94.23.9.157';
-export const NOREPLY_MAIL = 'noreply@spinalcom.com';
 export const TEMPLATE_PATH: string = require('path').resolve(
     __dirname,
     'core/email-template'

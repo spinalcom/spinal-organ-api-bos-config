@@ -7,3 +7,8 @@ node_modules
 startupRoutes.json
 cert
 snapshots
+
+# generated at runtime by spinal-organ-api-server (list of its route files)
+finalList.js
+*.log
+.DS_Store
