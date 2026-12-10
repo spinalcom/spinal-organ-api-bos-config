@@ -209,3 +209,24 @@ pm2 start ecosystem.config.js
 # or with pm2:
 pm2 start dist/index.js --name spinal-organ-api-bos-config-<SERVER_PORT>
 ```
+
+## .env check at startup
+
+The API checks its `.env` before anything else and stops with a message naming
+each wrong variable (hub credentials or template values, ports, CORS origins,
+SameSite, certificates in https). Risky production settings are only warned
+(`BOS_ALLOW_HTTP_LOOPBACK_AUTH`, `LOG_BODY`, `HUB_LEGACY_GET_AUTH_ROUTES`,
+`NODE_TLS_REJECT_UNAUTHORIZED=0`). `ENV_CHECK=warn` starts anyway (emergency
+only).
+
+`npm run setup:env` completes `.env` from `.env copy`: hub, port, session
+cookie, portal origin (CORS), production settings. It keeps the values already
+set, copies the previous `.env` to `.env.bak-<date>` and never prints a secret.
+It does not write `BOS_TOKEN_SECRET`: when it is empty, the API generates it on
+its first start, only if the graph has no root key yet.
+
+```bash
+npm run setup:env -- --from ../spinal-apps-portail-bos    # reuse the portal cookie name and domain
+npm run setup:env -- --answers bos.json --yes             # scripted install
+npm run check:env -- --with ../spinal-apps-portail-bos    # do both .env agree?
+```

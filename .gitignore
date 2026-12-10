@@ -8,6 +8,9 @@ startupRoutes.json
 cert
 snapshots
 
+# .env backups written by npm run setup:env (they hold secrets)
+.env.bak-*
+
 # generated at runtime by spinal-organ-api-server (list of its route files)
 finalList.js
 *.log

@@ -32,6 +32,8 @@ require("dotenv").config({
 });
 if (!process.env.BOS_TOKEN_SECRET && injectedBosTokenSecret)
     process.env.BOS_TOKEN_SECRET = injectedBosTokenSecret;
+// before the other modules, which read the environment when they load
+require("./utils/envCheck").assertBosEnv();
 const spinal_core_connectorjs_type_1 = require("spinal-core-connectorjs_type");
 const configFile_service_1 = require("./services/configFile.service");
 const server_1 = require("./server");
