@@ -65,13 +65,13 @@ configFile_service_1.configServiceInstance
     catch (err) {
         console.error("Error getting graph:", err);
     }
-    const log_body = Number(process.env.LOG_BODY) == 1 ? true : false;
+    const log_body = ["1", "true", "yes"].includes((process.env.LOG_BODY || "").trim().toLowerCase());
     // create server + listen
     if (process.env.RUN_STARTUP_TASK === "1") {
         const adminId = adminProfile_service_1.AdminProfileService.getInstance().adminNode.getId().get();
-        // picks its strategy from the time of day : during the work hours the
-        // node snapshot is loaded in the background, in the idle time between
-        // requests ; otherwise the preloading script runs and is awaited.
+        // picks its strategy from the startup role of the instance : a single
+        // or fast instance resolves right away and preloads in the background,
+        // a warm instance of a cluster awaits the preloading script.
         // The nodes are loaded as the admin profile, like the script.
         await (0, spinal_organ_api_server_2.runPreloading)(spinalAPIMiddleware, adminId, preload_config);
     }

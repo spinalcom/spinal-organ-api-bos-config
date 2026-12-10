@@ -1,70 +1,66 @@
-USER_ID="xxx"
-USER_MDP="xxx"
+# Copy to .env. Format : VALUE # role | values | default
 
-HUB_PROTOCOL="http"
-HUB_HOST="127.0.0.1"
-HUB_PORT="xxxx0"
-SERVER_PORT="xxxx7" # HUB PORT + 7 ideally
+# Hub
+USER_ID="xxx"                         # REQUIRED | hub user id
+USER_MDP="xxx"                        # REQUIRED | hub user password
+HUB_PROTOCOL="http"                   # http | https | default http
+HUB_HOST="127.0.0.1"                  # REQUIRED | hub ip or hostname
+HUB_PORT="xxxx0"                      # hub port | empty = url without port
+NODE_TLS_REJECT_UNAUTHORIZED=0        # 0 = accept self-signed hub certificates | default checked
+HUB_LEGACY_GET_AUTH_ROUTES="false"    # true = relay again the hub GET routes with passwords in the URL, only while clients move to POST (audit 7.7.4.5) | default false
 
-# Hub GET routes with passwords in the URL (/get_user_id?u=&p=...) answer 410: use the POST /api/... routes.
-# "true" relays them again, only while old clients are moved to POST (security audit 7.7.4.5).
-HUB_LEGACY_GET_AUTH_ROUTES="false"
+# Server
+SERVER_PORT="xxxx7"                   # listening port (HUB_PORT + 7 ideally) | default 2022
+SERVER_PROTOCOL="http"                # http | https | default http
+SSL_CERT_PATH=""                      # REQUIRED in https | certificate path
+SSL_KEY_PATH=""                       # REQUIRED in https | private key path
+PATH_DIR_STATIC_HTML=".browser_organs" # static folder served at / | default project root
+LOG_BODY=0                            # 1 | true | yes = log request bodies | default off
 
-CONFIG_DIRECTORY_PATH="/__users__/admin/"
-CONFIG_FILE_NAME="BOSConfig"
+# BOS config file in the hub
+CONFIG_DIRECTORY_PATH="/__users__/admin/" # default /__users__/admin/
+CONFIG_FILE_NAME="BOSConfig"          # default BOSConfig
+ORGAN_NAME="BOS_CONFIG"               # organ name for the monitoring platform
 
-WEBSOCKET_ALERT_TIME="60000" # en milliseconde
+# Auth, session cookie, CORS
+AUTH_COOKIE_NAME="token_myproject"    # [A-Za-z0-9_-], unique per project, same as on SpinalWall | default token
+AUTH_COOKIE_DOMAIN="spinalcom.com"    # cookie domain | default host of the organ
+AUTH_COOKIE_SECURE="true"             # true = force Secure (auto in https / SameSite none) | default false
+AUTH_COOKIE_SAME_SITE="lax"           # lax | strict | none | default lax
+CORS_ALLOWED_ORIGINS="http://localhost:1234,https://wall.example.com" # comma-separated SpinalWall/UI origins | default none
+PAM_CLIENT_ID=""                      # PAM client id | default the one registered in the hub
+ADMIN_LOGIN_MAX_ATTEMPTS=5            # failed admin logins before lockout | default 5
+ADMIN_LOGIN_LOCKOUT_MS=900000         # admin lockout duration in ms | default 15 min
+BOS_TOKEN_SECRET=""                   # token signing root: openssl rand -base64 32, same for every process of a graph, back it up outside the graph | empty = generated on first start
+# BOS_AUTH_SECRET_KEY=""              # only to migrate a client secret encrypted with the previous key: the existing value, never a new one
+BOS_ALLOW_HTTP_LOOPBACK_AUTH="true"   # false in production = refuse plain HTTP to a local Auth | default true
 
-PATH_DIR_STATIC_HTML=".browser_organs"
-ORGAN_NAME="BOS_CONFIG"
+# Misc
+WEBSOCKET_ALERT_TIME="60000"          # ms without websocket log before an alert | default 60000
+ENABLE_REDIS_CACHE=0                  # 1 = enable Redis cache | default 0
+REDIS_URL=""                          # default redis://localhost:6379
 
-# Browser session cookie. AUTH_COOKIE_NAME must be unique per project and must
-# exactly match the value configured on that project's SpinalWall server.
-AUTH_COOKIE_NAME="token_myproject"
-AUTH_COOKIE_DOMAIN="spinalcom.com"
-AUTH_COOKIE_SECURE="true"
-AUTH_COOKIE_SAME_SITE="lax"
+# Startup task (preloading) and PM2
+RUN_STARTUP_TASK=0                    # 1 = preload (preload_config.js), how depends on the startup role | default 0
+PM2_INSTANCES=1                       # number | max | default 1 (update after pm2 scale)
+FAST_START_INSTANCES=1                # instances that listen right away, without preloading | default 1
+# STARTUP_ROLE=fast                   # fast | preload, without PM2 (Docker), overrides the PM2 index | default unset
+SNAPSHOT_AFTER_PRELOAD=1              # 0 = don't write the node snapshot after preloading | default 1
+SNAPSHOT_FILE="snapshots/nodes.json"  # default snapshots/nodes.json
+PRELOAD_IDLE_DELAY=2000               # ms idle before loading a snapshot batch | default 2000
+PRELOAD_BATCH_SIZE=20                 # nodes per batch | default 20
+PRELOAD_BATCH_DELAY=50                # ms between batches | default 50
 
-# Leave empty to generate a root on first startup of a fresh or legacy graph.
-# For a shared deployment, provision it once with: openssl rand -base64 32
-# Keep the same value for every BOS API process using the same graph.
-BOS_TOKEN_SECRET=""
+# API routes
+MULTIPLE_ROUTE_IDS_LIMIT=1000         # max ids per multiple route | default 1000
+MULTIPLE_TIMESERIES_IDS_LIMIT=1000    # max ids per multiple timeseries route | default 1000
+# WRITE_SWAGGER_START=true            # debug : write swagger-spec.json at start
 
-# Only for migrating a client secret encrypted with the previous key.
-# Use the existing value, never generate a replacement for the migration.
-# BOS_AUTH_SECRET_KEY=""
+# BIM files
+# BIM_FILE_LOCAL_PATH="../../nerve-center/memory/viewerForgeFiles" # serve from disk, fallback to hub proxy | default proxy only
+BIM_FILE_CACHE_MAXAGE=31536000        # cache max-age in s, 0 = no cache | default 0
+# BIM_FILE_CACHE_IMMUTABLE=1          # 0 = drop `immutable` | default 1
 
-# Enabled by default for existing local Auth registrations. Set to false in production.
-BOS_ALLOW_HTTP_LOOPBACK_AUTH="true"
-
-# Comma-separated list of every SpinalWall/UI allowed to use this API.
-CORS_ALLOWED_ORIGINS="http://localhost:1234,https://wall.example.com"
-
-SERVER_PROTOCOL="http" # http or https
-
-# HTTPS CERTIFICAT PATHS
-SSL_CERT_PATH=""
-SSL_KEY_PATH=""
-NODE_TLS_REJECT_UNAUTHORIZED=0
-
-
-RUN_STARTUP_TASK=0
-PM2_INSTANCES=1
-PAM_CLIENT_ID=""
-
-ENABLE_REDIS_CACHE=0 # 0 or 1
-REDIS_URL="" # by default it use 'redis://localhost:6379'
-
-
-
-#BIM_FILE_LOCAL_PATH=".../nerve-center/memory/viewerForgeFiles"
-
-
-# Set BIM_FILE_CACHE_MAXAGE=0 (or remove it) to disable caching.
-BIM_FILE_CACHE_MAXAGE=31536000
-# BIM_FILE_CACHE_IMMUTABLE=1   # default on when a max-age is set; set to 0 to drop `immutable`
-
-
-#MONITORING
-ENABLE_MONITORING_API="true" # agent_monitoring api route will be enabled if it's value is 1 or true, else it will be disabled
-MONITORING_AGENT_CONFIG_PATH="/etc/Organs/Monitoring/Test Agent Auth" # Path of monitoring agent config file
+# Monitoring agent API
+ENABLE_MONITORING_API="true"          # 1 | true = enable agent_monitoring routes | default off
+MONITORING_AGENT_CONFIG_PATH="/etc/Organs/Monitoring/Test Agent Auth" # hub path | default /etc/Organs/Monitoring/DEFAULT_VM_MONITORING_CONFIG

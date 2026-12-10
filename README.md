@@ -150,6 +150,31 @@ The ecosystem.config is setup to run in cluster mode with `1` instance, if you w
 PM2_INSTANCES=2
 ```
 
+With `RUN_STARTUP_TASK="1"` (it is implemented in spinal-organ-api-server, see
+its README), a single instance listens right away, then loads the node snapshot
+back, runs the startup task in the background and writes a fresh snapshot
+(`snapshots/nodes.json`) once it is done, for the next start.
+
+With several instances, the instances split the
+startup task between them (it is implemented in spinal-organ-api-server, see
+its README) : the first `FAST_START_INSTANCES` instances (1 by default) listen
+right away and only load the node snapshot in the background, the others run
+the startup task then listen, and one of them writes the node snapshot
+(`snapshots/nodes.json`) once its startup task is done, for the next start.
+`SNAPSHOT_AFTER_PRELOAD="0"` turns that snapshot off.
+
+```bash
+FAST_START_INSTANCES=1       # OPTIONAL | default 1 | instances that listen right away
+SNAPSHOT_AFTER_PRELOAD=1     # OPTIONAL | default 1 | write the node snapshot after the startup task
+```
+
+The roles are worked out from `PM2_INSTANCES` : after a `pm2 scale`, update it
+in the .env too.
+
+Without PM2 (Docker for instance), set `STARTUP_ROLE=fast` or
+`STARTUP_ROLE=preload` on each service instead : it takes precedence over the
+PM2 index. Share the `snapshots/` folder between the services (a volume).
+
 After it's launched in pm2 you can change the number of instances via
 
 ```bash
