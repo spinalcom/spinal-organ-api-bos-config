@@ -24,10 +24,14 @@
  */
 Object.defineProperty(exports, "__esModule", { value: true });
 const path = require("path");
+const envPath = path.resolve(__dirname, "../.env");
+const injectedBosTokenSecret = process.env.BOS_TOKEN_SECRET;
 require("dotenv").config({
     override: true,
-    path: path.resolve(__dirname, "../.env"),
+    path: envPath,
 });
+if (!process.env.BOS_TOKEN_SECRET && injectedBosTokenSecret)
+    process.env.BOS_TOKEN_SECRET = injectedBosTokenSecret;
 const spinal_core_connectorjs_type_1 = require("spinal-core-connectorjs_type");
 const configFile_service_1 = require("./services/configFile.service");
 const server_1 = require("./server");
@@ -44,7 +48,7 @@ const preload_config = require("../preload_config");
 const connect_opt = process.env.HUB_PORT ? `${process.env.HUB_PROTOCOL}://${process.env.USER_ID}:${process.env.USER_MDP}@${process.env.HUB_HOST}:${process.env.HUB_PORT}/` : `${process.env.HUB_PROTOCOL}://${process.env.USER_ID}:${process.env.USER_MDP}@${process.env.HUB_HOST}/`;
 const conn = spinal_core_connectorjs_type_1.spinalCore.connect(connect_opt);
 configFile_service_1.configServiceInstance
-    .init(conn)
+    .init(conn, envPath)
     .then(async () => {
     const app = await (0, server_1.initExpress)();
     const spinalAPIMiddleware = SpinalAPIMiddleware_1.default.getInstance();

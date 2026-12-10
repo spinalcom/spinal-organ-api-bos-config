@@ -106,3 +106,25 @@ test("parallel failures are all counted", async (t) => {
 	assert.equal(element.failedLoginAttempts.get(), 3);
 	assert.ok(element.lockedUntil.get() > Date.now());
 });
+
+test("wrong old passwords on admin password change count toward the lockout", async (t) => {
+	const service = UserListService.getInstance();
+	const { element, node } = adminFixture("correct-password");
+	const originalGetAdminUser = service.getAdminUser;
+	const originalMaxAttempts = process.env.ADMIN_LOGIN_MAX_ATTEMPTS;
+	service.getAdminUser = async () => node;
+	process.env.ADMIN_LOGIN_MAX_ATTEMPTS = "2";
+
+	t.after(() => {
+		service.getAdminUser = originalGetAdminUser;
+		if (originalMaxAttempts === undefined) delete process.env.ADMIN_LOGIN_MAX_ATTEMPTS;
+		else process.env.ADMIN_LOGIN_MAX_ATTEMPTS = originalMaxAttempts;
+	});
+
+	const change = (oldPassword) => service.updateAdminUserPassword({ username: "admin", oldPassword, newPassword: "new-password" });
+
+	await assert.rejects(change("wrong"), { code: 403 });
+	await assert.rejects(change("wrong"), { message: "Admin account temporarily locked" });
+	await assert.rejects(change("correct-password"), { message: "Admin account temporarily locked" });
+	assert.ok(bcrypt.compareSync("correct-password", element.password.get()));
+});

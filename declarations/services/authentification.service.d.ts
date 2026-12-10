@@ -1,6 +1,7 @@
 import { IAdminCredential, IBosCredential, IUserCredential, IAppCredential, IUserToken, IOAuth2Credential, IApplicationToken } from "../interfaces";
 export declare class AuthentificationService {
     private static instance;
+    private platformTokenRenewal?;
     authPlatformIsConnected: boolean;
     private constructor();
     static getInstance(): AuthentificationService;
@@ -10,15 +11,19 @@ export declare class AuthentificationService {
         code: number;
         data: string | IApplicationToken | IUserToken;
     }>;
+    /**
+     * Changes a platform user's password with the user's own token: the authentication platform
+     * only allows it with the user's "self:password:update" scope, never with the BOS server token.
+     */
     updateUserPassword(data: {
         username: string;
         newPassword: string;
         oldPassword: string;
-    }): Promise<any>;
+    }, userToken: string): Promise<any>;
     /**
      * Registers the client to the admin authentication server.
      *
-     * @param urlAdmin - The URL of the admin authentication server. Must start with "http://" or "https://".
+     * @param urlAdmin - The HTTPS URL of the admin authentication server.
      * @param clientId - The client ID used for registration.
      * @param clientSecret - The client secret used for registration.
      * @returns A promise that resolves to the registered BOS credentials.
@@ -37,6 +42,17 @@ export declare class AuthentificationService {
      *          or `undefined` if the context is not available.
      */
     getBosToAdminCredential(): Promise<IBosCredential | undefined>;
+    private _publicBosCredential;
+    private _platformSecretUrl;
+    private _encryptClientSecret;
+    private _readPlatformClientSecret;
+    savePlatformClientSecret(clientSecret: string): Promise<IBosCredential>;
+    withPlatformToken<T>(request: (credential: IBosCredential & {
+        urlAdmin: string;
+    }) => Promise<T>, { invalidTokenIsPlatformToken }?: {
+        invalidTokenIsPlatformToken?: boolean;
+    }): Promise<T>;
+    verifyAuthPlatformRequest(token: string, operation: "sync" | "login-config"): Promise<boolean>;
     /**
      * Deletes the BOS and admin credential contexts from the configuration graph.
      *
@@ -55,10 +71,12 @@ export declare class AuthentificationService {
      * @returns A promise that resolves to the updated token data.
      * @memberof AuthentificationService
      */
-    updateBosTokenInAuthPlatform(): Promise<{
+    updateBosTokenInAuthPlatform(rejectedToken?: string): Promise<{
         token: string;
         code: number;
     }>;
+    private _renewBosToken;
+    private _requestPlatformToken;
     /**
      * Saves or edits PAM credentials in the graph.
      *
@@ -69,7 +87,7 @@ export declare class AuthentificationService {
      */
     private _saveOrEditBosCredentials;
     /**
-     * Creates a new set of admin credentials by generating a unique client ID and a JWT token.
+     * Creates a persistent BOS identifier for platform synchronization.
      * The generated credentials are then saved or updated using the `editAdminCredential` method.
      *
      * @returns A promise that resolves to the newly created admin credential object.
@@ -95,7 +113,7 @@ export declare class AuthentificationService {
      * @returns A promise resolving to the Axios response of the PUT request.
      * @throws Error if no admin is registered.
      */
-    sendBosInfoToAuth(): any;
+    sendBosInfoToAuth(): Promise<import("axios").AxiosResponse<any, string, {}, any>>;
     /**
      * Retrieves the admin credentials if they exist, or optionally creates them if they do not.
      *
@@ -117,7 +135,6 @@ export declare class AuthentificationService {
      */
     private getJsonData;
     private _getRequestBody;
-    private _editBosCredential;
     private _formatUserProfiles;
     private _formatAppProfiles;
     private _getOrCreateContext;

@@ -41,8 +41,11 @@ async function initExpress() {
         res.setHeader("X-API-BOS-CONFIG-Version", bosConfigVersion);
         next();
     });
-    app.use(morgan("dev"));
+    // the query string may carry secrets (hub routes /get_user_id?u=&p=, legacy ?token=): never log it
+    morgan.token("path", (req) => (req.originalUrl || req.url || "").split("?")[0]);
+    app.use(morgan(":method :path :status :response-time ms - :res[content-length]"));
     (0, expressMiddleware_1.useApiMiddleWare)(app);
+    (0, expressMiddleware_1.preventActiveFileExecution)(app);
     // before every route that serves the documentation
     (0, expressMiddleware_1.useDocsAuthentication)(app);
     (0, expressMiddleware_1.useHubProxy)(app);

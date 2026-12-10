@@ -116,6 +116,9 @@ export declare const routesToProxy: {
     get: string[];
     post: string[];
 };
+export declare const hubGetRoutesWithSecrets: {
+    [getRoute: string]: string | null;
+};
 export declare const BOS_BASE_URI = "/api/v1";
 export declare const BOS_CONFIG_BASE_URI = "/api/v1";
 export declare enum HTTP_CODES {
@@ -129,12 +132,15 @@ export declare enum HTTP_CODES {
     CONFLICT = 409,
     GONE = 410,
     INTERNAL_ERROR = 500,
+    BAD_GATEWAY = 502,
+    TOO_MANY_REQUESTS = 429,
     REDIRECT = 302
 }
 export declare enum SECURITY_MESSAGES {
     INVALID_TOKEN = "Invalid or expired token !",
     UNAUTHORIZED = "Unauthorized",
-    NO_PROFILE_FOUND = "No Profile found for this token"
+    NO_PROFILE_FOUND = "No Profile found for this token",
+    PASSWORD_CHANGE_REQUIRED = "PASSWORD_CHANGE_REQUIRED"
 }
 export declare enum SECURITY_NAME {
     admin = "admin",

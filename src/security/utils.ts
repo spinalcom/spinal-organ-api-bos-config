@@ -35,7 +35,7 @@ export function getToken(request: express.Request): string {
 		if (token) return token;
 	}
 
-	return getBrowserAuthToken(request) || request.body?.token || request.query?.token || request.headers["x-access-token"];
+	return getBrowserAuthToken(request) || request.body?.token || request.headers["x-access-token"];
 }
 
 export async function profileHasAccessToApi(profile: SpinalNode, apiUrl: string, method: string): Promise<SpinalNode | undefined> {

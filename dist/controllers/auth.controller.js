@@ -36,6 +36,7 @@ var __param = (this && this.__param) || function (paramIndex, decorator) {
 };
 Object.defineProperty(exports, "__esModule", { value: true });
 exports.AuthController = void 0;
+exports.passwordChangeError = passwordChangeError;
 const services_1 = require("../services");
 const express = require("express");
 const constant_1 = require("../constant");
@@ -46,6 +47,7 @@ const utils_1 = require("../security/utils");
 const session_1 = require("../security/session");
 const SpinalRedisMiddleware_1 = require("../middlewares/SpinalRedisMiddleware");
 const ADMIN_APPS = require("../defaultApps/adminApps.json");
+const userList_services_1 = require("../services/userList.services");
 const redisServiceInstance = SpinalRedisMiddleware_1.default.getInstance();
 const serviceInstance = services_1.AuthentificationService.getInstance();
 const tokenService = services_1.TokenService.getInstance();
@@ -71,6 +73,7 @@ let AuthController = class AuthController extends tsoa_1.Controller {
         }
     }
     async getSession(req) {
+        this.setHeader("Cache-Control", "no-store");
         try {
             const tokenInfo = await (0, authentication_1.checkAndGetTokenInfo)(req);
             (0, session_1.setSessionCookie)(req, req.res, (0, utils_1.getToken)(req), tokenInfo.expieredToken);
@@ -128,6 +131,7 @@ let AuthController = class AuthController extends tsoa_1.Controller {
         }
     }
     async registerToAdmin(req, data) {
+        this.setHeader("Cache-Control", "no-store");
         try {
             const hasAccess = await (0, authentication_1.isAdminOrHasAccessToAdminApp)(req, ADMIN_APPS.auth_platform.name);
             if (!hasAccess)
@@ -140,6 +144,26 @@ let AuthController = class AuthController extends tsoa_1.Controller {
         catch (error) {
             this.setStatus(error.code || constant_1.HTTP_CODES.INTERNAL_ERROR);
             return { message: error.message };
+        }
+    }
+    async savePlatformClientSecret(req, data) {
+        this.setHeader("Cache-Control", "no-store");
+        try {
+            const hasAccess = await (0, authentication_1.isAdminOrHasAccessToAdminApp)(req, ADMIN_APPS.auth_platform.name);
+            if (!hasAccess)
+                throw new AuthError_1.AuthError(constant_1.SECURITY_MESSAGES.UNAUTHORIZED);
+            const credential = await serviceInstance.savePlatformClientSecret(data.clientSecret);
+            this.setStatus(constant_1.HTTP_CODES.OK);
+            return credential;
+        }
+        catch (error) {
+            if (error instanceof AuthError_1.AuthError || error instanceof AuthError_1.OtherError) {
+                this.setStatus(error.code);
+                return { message: error.message };
+            }
+            console.error("Could not save the platform client secret");
+            this.setStatus(constant_1.HTTP_CODES.INTERNAL_ERROR);
+            return { message: "Could not save the platform client secret" };
         }
     }
     async updateBosTokenInAuthPlatform(req) {
@@ -210,13 +234,16 @@ let AuthController = class AuthController extends tsoa_1.Controller {
     }
     async syncDataToAdmin(req) {
         try {
-            const isAdmin = await (0, authentication_1.checkIfItIsAdmin)(req);
-            if (!isAdmin) {
-                const isAuthPlatform = await (0, authentication_1.checkIfItIsAuthPlateform)(req);
-                if (!isAuthPlatform)
+            if (/^AuthPlatform(?:\s|$)/i.test(req.headers.authorization || "")) {
+                if (!(await (0, authentication_1.checkIfItIsAuthPlateform)(req, "sync")))
                     throw new AuthError_1.AuthError(constant_1.SECURITY_MESSAGES.UNAUTHORIZED);
             }
-            const resp = await serviceInstance.sendBosInfoToAuth();
+            else {
+                await (0, authentication_1.expressAuthentication)(req, constant_1.SECURITY_NAME.bearerAuth);
+                if (!(await (0, authentication_1.checkIfItIsAdmin)(req)))
+                    throw new AuthError_1.AuthError(constant_1.SECURITY_MESSAGES.UNAUTHORIZED);
+            }
+            await serviceInstance.sendBosInfoToAuth();
             this.setStatus(constant_1.HTTP_CODES.OK);
             return { message: "updated" };
         }
@@ -227,6 +254,8 @@ let AuthController = class AuthController extends tsoa_1.Controller {
     }
     async getAuthCookieName(req) {
         try {
+            if (!(await (0, authentication_1.checkIfItIsAuthPlateform)(req, "login-config")))
+                throw new AuthError_1.AuthError(constant_1.SECURITY_MESSAGES.UNAUTHORIZED);
             if (!session_1.AUTH_COOKIE_NAME)
                 throw new Error("Auth cookie name is not defined");
             const clientUrl = typeof req.query.clientUrl === "string" ? req.query.clientUrl.trim().replace(/\/$/, "") : "";
@@ -236,30 +265,84 @@ let AuthController = class AuthController extends tsoa_1.Controller {
             return { name: session_1.AUTH_COOKIE_NAME, clientUrl };
         }
         catch (error) {
-            this.setStatus(constant_1.HTTP_CODES.BAD_REQUEST);
+            this.setStatus(error instanceof AuthError_1.AuthError || error instanceof AuthError_1.OtherError ? error.code : constant_1.HTTP_CODES.BAD_REQUEST);
             return { message: error.message };
         }
     }
     async updateUserPassword(req, data) {
+        const token = (0, utils_1.getToken)(req);
+        let tokenInfo;
         try {
-            const token = (0, utils_1.getToken)(req);
-            const tokenIsValid = await tokenService.tokenIsValid(token);
-            if (!tokenIsValid)
-                throw new AuthError_1.AuthError(constant_1.SECURITY_MESSAGES.INVALID_TOKEN);
-            const isAdmin = await (0, authentication_1.checkIfItIsAdmin)(req);
-            let response;
-            if (isAdmin) {
-                response = await services_1.UserListService.getInstance().updateAdminUserPassword(data);
-            }
-            else {
-                response = await serviceInstance.updateUserPassword(data);
-            }
-            this.setStatus(response?.code || constant_1.HTTP_CODES.OK);
-            return response;
+            tokenInfo = await tokenService.tokenIsValid(token);
         }
-        catch (error) {
+        catch (_error) {
+            tokenInfo = null;
+        }
+        if (!tokenInfo) {
             this.setStatus(constant_1.HTTP_CODES.UNAUTHORIZED);
             return { message: constant_1.SECURITY_MESSAGES.INVALID_TOKEN };
+        }
+        try {
+            // a user only changes its own password, whatever the body says
+            const username = tokenInfo.userInfo?.userName;
+            if (!username)
+                throw new AuthError_1.OtherError(constant_1.HTTP_CODES.BAD_REQUEST, "No user name in the session");
+            if (!data?.oldPassword || !data?.newPassword)
+                throw new AuthError_1.OtherError(constant_1.HTTP_CODES.BAD_REQUEST, "oldPassword and newPassword are required");
+            const payload = { username, oldPassword: data.oldPassword, newPassword: data.newPassword };
+            // the local admin account changes its password here; every other account, even one
+            // with the admin profile, belongs to the authentication platform
+            const userList = services_1.UserListService.getInstance();
+            const adminNode = await userList.getAdminUser(username);
+            const isLocalAdmin = !!adminNode && adminNode.getId().get() === tokenInfo.userId;
+            if (isLocalAdmin)
+                await userList.updateAdminUserPassword(payload);
+            else
+                await serviceInstance.updateUserPassword(payload, token);
+            // the old session is revoked: open a new one with the new password so the user stays connected
+            const session = await this._openSessionAfterPasswordChange(req, token, tokenInfo.userId, { userName: username, password: data.newPassword }, isLocalAdmin);
+            this.setHeader("Cache-Control", "no-store");
+            this.setStatus(constant_1.HTTP_CODES.OK);
+            return { code: constant_1.HTTP_CODES.OK, message: "Password updated successfully", ...session };
+        }
+        catch (error) {
+            const { status, message } = passwordChangeError(error);
+            if (status >= constant_1.HTTP_CODES.INTERNAL_ERROR)
+                console.error("update_user_password failed:", error?.code, error?.message);
+            this.setStatus(status);
+            return { message };
+        }
+    }
+    /**
+     * Logs the user in again with its new password. A browser gets the new token in the
+     * session cookie only; a non-browser client using a token gets it in the response.
+     */
+    async _openSessionAfterPasswordChange(req, oldToken, userId, credentials, isLocalAdmin) {
+        try {
+            // Auth already revokes a platform user's tokens when it updates the password.
+            if (isLocalAdmin) {
+                if (!(await tokenService.revokeToken(oldToken)))
+                    throw new Error("local session was not revoked");
+            }
+            else {
+                await tokenService.invalidateTokenCache(oldToken);
+            }
+            const userList = services_1.UserListService.getInstance();
+            const { code, data } = isLocalAdmin
+                ? await userList.authenticateAdmin(credentials)
+                : await userList.authenticateUserViaAuthPlateform(credentials);
+            if (code !== constant_1.HTTP_CODES.OK || !data?.token || data.token === oldToken || !userId || data.userId !== userId || !data.userInfo) {
+                throw new Error(`no replacement session for the original account (${code})`);
+            }
+            await redisServiceInstance.set(data.token, data);
+            (0, session_1.setSessionCookie)(req, req.res, data.token, data.expieredToken);
+            const session = { sessionRenewed: true, userInfo: data.userInfo };
+            return req.headers.origin || (0, session_1.getBrowserAuthToken)(req) ? session : { ...session, token: data.token, expieredToken: data.expieredToken };
+        }
+        catch (error) {
+            console.warn("update_user_password: new session not opened:", error?.message);
+            (0, session_1.clearSessionCookie)(req, req.res);
+            return { sessionRenewed: false };
         }
     }
     async tokenIsValid(data) {
@@ -345,6 +428,15 @@ __decorate([
 ], AuthController.prototype, "registerToAdmin", null);
 __decorate([
     (0, tsoa_1.Security)(constant_1.SECURITY_NAME.bearerAuth),
+    (0, tsoa_1.Put)("/auth_platform_client_secret"),
+    __param(0, (0, tsoa_1.Request)()),
+    __param(1, (0, tsoa_1.Body)()),
+    __metadata("design:type", Function),
+    __metadata("design:paramtypes", [Object, Object]),
+    __metadata("design:returntype", Promise)
+], AuthController.prototype, "savePlatformClientSecret", null);
+__decorate([
+    (0, tsoa_1.Security)(constant_1.SECURITY_NAME.bearerAuth),
     (0, tsoa_1.Post)("/update_platform_token"),
     __param(0, (0, tsoa_1.Request)()),
     __metadata("design:type", Function),
@@ -376,7 +468,7 @@ __decorate([
     __metadata("design:returntype", Promise)
 ], AuthController.prototype, "getAdminCredential", null);
 __decorate([
-    (0, tsoa_1.Security)(constant_1.SECURITY_NAME.bearerAuth),
+    (0, tsoa_1.Security)(constant_1.SECURITY_NAME.all),
     (0, tsoa_1.Put)("/update_data"),
     __param(0, (0, tsoa_1.Request)()),
     __metadata("design:type", Function),
@@ -384,7 +476,7 @@ __decorate([
     __metadata("design:returntype", Promise)
 ], AuthController.prototype, "syncDataToAdmin", null);
 __decorate([
-    (0, tsoa_1.Security)(constant_1.SECURITY_NAME.bearerAuth),
+    (0, tsoa_1.Security)(constant_1.SECURITY_NAME.all),
     (0, tsoa_1.Get)("/get_bos_cookie_name"),
     __param(0, (0, tsoa_1.Request)()),
     __metadata("design:type", Function),
@@ -421,5 +513,25 @@ exports.AuthController = AuthController = __decorate([
     (0, tsoa_1.Tags)("Auth"),
     __metadata("design:paramtypes", [])
 ], AuthController);
+/**
+ * Status and message sent to the client when a password change fails: the real cause
+ * (wrong old password, lockout, password policy...) instead of a generic "invalid token".
+ */
+function passwordChangeError(error) {
+    const code = Number(error?.code);
+    const message = typeof error?.message === "string" ? error.message : "";
+    if (message === userList_services_1.ADMIN_LOCKED_MESSAGE)
+        return { status: constant_1.HTTP_CODES.TOO_MANY_REQUESTS, message: "ACCOUNT_LOCKED" };
+    if (code === constant_1.HTTP_CODES.FORBIDDEN)
+        return { status: constant_1.HTTP_CODES.FORBIDDEN, message: "WRONG_OLD_PASSWORD" };
+    // a 401 here comes from the authentication platform refusing this server, not from the user session
+    if (code === constant_1.HTTP_CODES.UNAUTHORIZED)
+        return { status: constant_1.HTTP_CODES.BAD_GATEWAY, message: "AUTH_PLATFORM_REFUSED" };
+    if (code >= 400 && code < 500)
+        return { status: code, message: message || "INVALID_PASSWORD_CHANGE" };
+    if (code >= 500 || !(error instanceof AuthError_1.OtherError))
+        return { status: constant_1.HTTP_CODES.BAD_GATEWAY, message: "AUTH_PLATFORM_UNAVAILABLE" };
+    return { status: constant_1.HTTP_CODES.INTERNAL_ERROR, message: "Internal Server Error" };
+}
 exports.default = new AuthController();
 //# sourceMappingURL=auth.controller.js.map

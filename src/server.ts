@@ -27,7 +27,7 @@ import { type Application } from "express";
 import { RegisterRoutes } from "./routes";
 import { createServer } from "https";
 import { readFileSync } from "fs";
-import { useHubProxy, useClientMiddleWare, initSwagger, useApiMiddleWare, useDocsAuthentication, errorHandler, _formatValidationError, authenticateRequest } from "./middlewares/expressMiddleware";
+import { useHubProxy, useClientMiddleWare, initSwagger, useApiMiddleWare, useDocsAuthentication, errorHandler, _formatValidationError, authenticateRequest, preventActiveFileExecution } from "./middlewares/expressMiddleware";
 
 import { useLoginProxy } from "./proxy/login";
 import type { Server } from "http";
@@ -45,9 +45,12 @@ export async function initExpress() {
 		next();
 	});
 
-	app.use(morgan("dev"));
+	// the query string may carry secrets (hub routes /get_user_id?u=&p=, legacy ?token=): never log it
+	morgan.token("path", (req: express.Request) => (req.originalUrl || req.url || "").split("?")[0]);
+	app.use(morgan(":method :path :status :response-time ms - :res[content-length]"));
 
 	useApiMiddleWare(app);
+	preventActiveFileExecution(app);
 
 	// before every route that serves the documentation
 	useDocsAuthentication(app);

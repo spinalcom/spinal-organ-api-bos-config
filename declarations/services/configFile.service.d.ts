@@ -5,7 +5,7 @@ export default class ConfigFileService {
     hubConnect: spinal.FileSystem | null;
     private constructor();
     static getInstance(): ConfigFileService;
-    init(connect: spinal.FileSystem): Promise<(SpinalContext | void)[]>;
+    init(connect: spinal.FileSystem, envPath: string): Promise<(SpinalContext | void)[]>;
     getContext(contextName: string): Promise<SpinalContext>;
     addContext(contextName: string, contextType?: string): Promise<SpinalContext>;
     private loadOrMakeConfigFile;

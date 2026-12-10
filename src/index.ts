@@ -23,11 +23,14 @@
  */
 
 const path = require("path");
+const envPath = path.resolve(__dirname, "../.env");
+const injectedBosTokenSecret = process.env.BOS_TOKEN_SECRET;
 
 require("dotenv").config({
   override: true,
-  path: path.resolve(__dirname, "../.env"),
+  path: envPath,
 });
+if (!process.env.BOS_TOKEN_SECRET && injectedBosTokenSecret) process.env.BOS_TOKEN_SECRET = injectedBosTokenSecret;
 import { spinalCore } from "spinal-core-connectorjs_type";
 import { configServiceInstance } from "./services/configFile.service";
 import { initExpress, initServer } from "./server";
@@ -47,7 +50,7 @@ const connect_opt = process.env.HUB_PORT ? `${process.env.HUB_PROTOCOL}://${proc
 const conn = spinalCore.connect(connect_opt);
 
 configServiceInstance
-  .init(conn)
+  .init(conn, envPath)
   .then(async () => {
     const app = await initExpress();
 

@@ -28,6 +28,7 @@ const spinal_env_viewer_graph_service_1 = require("spinal-env-viewer-graph-servi
 const constant_1 = require("../constant");
 const services_1 = require("../services");
 const session_1 = require("../security/session");
+const authentication_1 = require("../security/authentication");
 class SpinalIOMiddleware {
     config = {
         spinalConnector: {
@@ -126,13 +127,15 @@ class SpinalIOMiddleware {
         return this.getNodeWithStaticId(nodeId?.toString(), contextId, socket);
     }
     async _getTokenInfo(socket) {
-        const { header, auth, query } = socket.handshake;
-        const token = (0, session_1.readCookie)({ headers: socket.handshake.headers }, session_1.AUTH_COOKIE_NAME) || auth?.token || header?.token || query?.token;
+        const { header, auth } = socket.handshake;
+        const token = (0, session_1.readCookie)({ headers: socket.handshake.headers }, session_1.AUTH_COOKIE_NAME) || auth?.token || header?.token;
         if (!token)
             throw new Error(constant_1.SECURITY_MESSAGES.INVALID_TOKEN);
         const tokenInfo = await services_1.TokenService.getInstance().tokenIsValid(token);
         if (!tokenInfo)
             throw new Error(constant_1.SECURITY_MESSAGES.INVALID_TOKEN);
+        if ((0, authentication_1.isPasswordChangeRequired)(tokenInfo))
+            throw new Error(constant_1.SECURITY_MESSAGES.PASSWORD_CHANGE_REQUIRED);
         const sessionId = tokenInfo.userInfo?.id;
         socket.sessionId = sessionId;
         socket.userInfo = {

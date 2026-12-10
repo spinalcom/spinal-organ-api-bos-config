@@ -31,6 +31,7 @@ import { SpinalContext, SpinalGraph, SpinalNode, SpinalGraphService } from "spin
 import { SECURITY_MESSAGES } from "../constant";
 import { TokenService, WebsocketLogsService } from "../services";
 import { AUTH_COOKIE_NAME, isAllowedBrowserOrigin, readCookie } from "../security/session";
+import { isPasswordChangeRequired } from "../security/authentication";
 
 export default class SpinalIOMiddleware implements ISpinalIOMiddleware {
 	config: IConfig = {
@@ -146,12 +147,13 @@ export default class SpinalIOMiddleware implements ISpinalIOMiddleware {
 	}
 
 	private async _getTokenInfo(socket: Socket) {
-		const { header, auth, query } = <any>socket.handshake;
-		const token = readCookie({ headers: socket.handshake.headers } as express.Request, AUTH_COOKIE_NAME) || auth?.token || header?.token || query?.token;
+		const { header, auth } = <any>socket.handshake;
+		const token = readCookie({ headers: socket.handshake.headers } as express.Request, AUTH_COOKIE_NAME) || auth?.token || header?.token;
 		if (!token) throw new Error(SECURITY_MESSAGES.INVALID_TOKEN);
 
 		const tokenInfo: any = await TokenService.getInstance().tokenIsValid(token);
 		if (!tokenInfo) throw new Error(SECURITY_MESSAGES.INVALID_TOKEN);
+		if (isPasswordChangeRequired(tokenInfo)) throw new Error(SECURITY_MESSAGES.PASSWORD_CHANGE_REQUIRED);
 
 		const sessionId = tokenInfo.userInfo?.id;
 		(socket as any).sessionId = sessionId;

@@ -6,6 +6,10 @@ HUB_HOST="127.0.0.1"
 HUB_PORT="xxxx0"
 SERVER_PORT="xxxx7" # HUB PORT + 7 ideally
 
+# Hub GET routes with passwords in the URL (/get_user_id?u=&p=...) answer 410: use the POST /api/... routes.
+# "true" relays them again, only while old clients are moved to POST (security audit 7.7.4.5).
+HUB_LEGACY_GET_AUTH_ROUTES="false"
+
 CONFIG_DIRECTORY_PATH="/__users__/admin/"
 CONFIG_FILE_NAME="BOSConfig"
 
@@ -20,6 +24,18 @@ AUTH_COOKIE_NAME="token_myproject"
 AUTH_COOKIE_DOMAIN="spinalcom.com"
 AUTH_COOKIE_SECURE="true"
 AUTH_COOKIE_SAME_SITE="lax"
+
+# Leave empty to generate a root on first startup of a fresh or legacy graph.
+# For a shared deployment, provision it once with: openssl rand -base64 32
+# Keep the same value for every BOS API process using the same graph.
+BOS_TOKEN_SECRET=""
+
+# Only for migrating a client secret encrypted with the previous key.
+# Use the existing value, never generate a replacement for the migration.
+# BOS_AUTH_SECRET_KEY=""
+
+# Enabled by default for existing local Auth registrations. Set to false in production.
+BOS_ALLOW_HTTP_LOOPBACK_AUTH="true"
 
 # Comma-separated list of every SpinalWall/UI allowed to use this API.
 CORS_ALLOWED_ORIGINS="http://localhost:1234,https://wall.example.com"

@@ -25,18 +25,22 @@
 import axios from "axios";
 import { SpinalContext, SpinalNode } from "spinal-env-viewer-graph-service";
 import { USER_LIST_CONTEXT_TYPE, USER_LIST_CONTEXT_NAME, ADMIN_USERNAME, PTR_LST_TYPE, CONTEXT_TO_ADMIN_USER_RELATION, HTTP_CODES, TOKEN_RELATION_NAME, CONTEXT_TO_USER_RELATION_NAME, USER_TYPES, USER_TO_FAVORITE_APP_RELATION } from "../constant";
-import { IUserCredential, IUserInfo, IUserToken } from "../interfaces";
+import { IUserCredential, IUserToken } from "../interfaces";
 import { configServiceInstance } from "./configFile.service";
 import { Model } from "spinal-core-connectorjs_type";
-import * as fileLog from "log-to-file";
-import * as path from "path";
 import { TokenService } from "./token.service";
+import { AuthentificationService } from "./authentification.service";
 import { UserProfileService } from "./userProfile.service";
 import { AppService } from "./apps.service";
 import { searchById } from "../utils/findNodeBySearchKey";
-import { _comparePassword, _addUserToContext, _generateString, _getAuthPlateformInfo, _getUserInfo, _getUserProfileInfo, _hashPassword, getUserInfoByToken } from "../utils/UserAuthUtils";
+import { _comparePassword, _addUserToContext, _getAuthPlateformInfo, _getUserInfo, _getUserProfileInfo, _hashPassword, getUserInfoByToken } from "../utils/UserAuthUtils";
 import { userInfo } from "os";
 import { OtherError } from "../security/AuthError";
+import { ADMIN_INITIAL_PASSWORD_FILE, generateInitialAdminPassword, removeInitialAdminPassword, writeInitialAdminPassword } from "../security/initialAdminPassword";
+
+export { ADMIN_INITIAL_PASSWORD_FILE } from "../security/initialAdminPassword";
+
+export const ADMIN_LOCKED_MESSAGE = "Admin account temporarily locked";
 
 export class UserListService {
 	private static instance: UserListService;
@@ -210,47 +214,45 @@ export class UserListService {
 	/**
 	 * Creates an admin user if one does not already exist.
 	 *
-	 * If a userInfo object is provided, uses its userName and password; otherwise, uses defaults.
-	 * Logs the admin credentials to a file for recovery.
-	 * Hashes the password before storing.
+	 * A cryptographically random password is generated and written once, readable by the
+	 * owner only, to ADMIN_INITIAL_PASSWORD_FILE. The file is deleted when the password changes.
+	 * Passwords are never logged.
 	 *
-	 * @param userInfo - Optional user information for the admin user.
 	 * @returns A promise that resolves to the created SpinalNode, or undefined if the user already exists.
 	 */
-	public async createAdminUser(userInfo?: IUserInfo): Promise<SpinalNode | undefined> {
-		const userName = (userInfo && userInfo.userName) || ADMIN_USERNAME;
+	public async createAdminUser(): Promise<SpinalNode | undefined> {
+		const userName = ADMIN_USERNAME;
 
 		const userExist = await this.getAdminUser(userName);
 		if (userExist) return;
 
-		const password = (userInfo && userInfo.password) || _generateString(16);
+		const password = generateInitialAdminPassword();
 
 		const isAdmin = true;
 		const userInfoFormatted = { name: userName, userName, type: USER_TYPES.ADMIN, userType: USER_TYPES.ADMIN };
 		const element = new Model({ userName, password: await _hashPassword(password) });
 
-		return _addUserToContext(this.context!, userInfoFormatted, element, isAdmin).then((result) => {
-			// Log the admin credentials to a file for recovery
-			fileLog(JSON.stringify({ userName, password }), path.resolve(__dirname, "../../.admin.log"));
-
-			return result;
-		});
+		const result = await _addUserToContext(this.context!, userInfoFormatted, element, isAdmin);
+		writeInitialAdminPassword(password);
+		console.log(`Admin "${userName}" created; its initial password is in ${ADMIN_INITIAL_PASSWORD_FILE}`);
+		return result;
 	}
 
 	public async updateAdminUserPassword(data: { username: string; oldPassword: string; newPassword: string }): Promise<any> {
 		const userExist = await this.getAdminUser(data.username);
 		if (!userExist) throw new OtherError(HTTP_CODES.UNAUTHORIZED, "Admin user not found");
 
-		const nodeElement = await userExist.getElement(true);
-		const passwordMatch = await _comparePassword(data.oldPassword, nodeElement.password.get());
-		if (!passwordMatch) throw new OtherError(HTTP_CODES.FORBIDDEN, "Old password does not match");
+		return this._serializeAdminAuthentication(userExist, async () => {
+			const nodeElement = await userExist.getElement(true);
+			const check = await this._checkAdminPassword(nodeElement, data.oldPassword);
+			if (check === "locked") throw new OtherError(HTTP_CODES.UNAUTHORIZED, ADMIN_LOCKED_MESSAGE);
+			if (check === "invalid") throw new OtherError(HTTP_CODES.FORBIDDEN, "Old password does not match");
 
-		const newPasswordHashed = await _hashPassword(data.newPassword);
-		await nodeElement.password.set(newPasswordHashed);
-		await this._resetAdminLoginFailures(nodeElement);
-		// save new
-		fileLog(JSON.stringify({ username: data.username, password: data.newPassword, message: "Password updated successfully" }), path.resolve(__dirname, "../../.admin.log"));
-		return { code: HTTP_CODES.OK, data: "Password updated successfully" };
+			const newPasswordHashed = await _hashPassword(data.newPassword);
+			await nodeElement.password.set(newPasswordHashed);
+			removeInitialAdminPassword();
+			return { code: HTTP_CODES.OK, data: "Password updated successfully" };
+		});
 	}
 
 	/**
@@ -281,35 +283,44 @@ export class UserListService {
 
 		return this._serializeAdminAuthentication(adminNodeFound, async () => {
 			const nodeElement = await adminNodeFound.getElement(true);
-			const now = Date.now();
-			const lockedUntil = this._getModelNumber(nodeElement, "lockedUntil");
+			const check = await this._checkAdminPassword(nodeElement, user.password);
 
-			if (lockedUntil > now) {
-				return { code: HTTP_CODES.UNAUTHORIZED, data: "Admin account temporarily locked", isAdmin: true };
-			}
+			if (check === "locked") return { code: HTTP_CODES.UNAUTHORIZED, data: "Admin account temporarily locked", isAdmin: true };
+			if (check === "invalid") return { code: HTTP_CODES.UNAUTHORIZED, data: "bad username and/or password", isAdmin: true };
 
-			if (lockedUntil > 0) await this._resetAdminLoginFailures(nodeElement);
-
-			const passwordMatch = await _comparePassword(user.password, nodeElement.password.get());
-			if (!passwordMatch) {
-				const failedAttempts = this._getModelNumber(nodeElement, "failedLoginAttempts") + 1;
-				const maxAttempts = this._getPositiveIntegerEnv("ADMIN_LOGIN_MAX_ATTEMPTS", 5);
-
-				if (failedAttempts >= maxAttempts) {
-					const lockoutMs = this._getPositiveIntegerEnv("ADMIN_LOGIN_LOCKOUT_MS", 15 * 60 * 1000);
-					await this._setModelNumber(nodeElement, "failedLoginAttempts", failedAttempts);
-					await this._setModelNumber(nodeElement, "lockedUntil", now + lockoutMs);
-					return { code: HTTP_CODES.UNAUTHORIZED, data: "Admin account temporarily locked", isAdmin: true };
-				}
-
-				await this._setModelNumber(nodeElement, "failedLoginAttempts", failedAttempts);
-				return { code: HTTP_CODES.UNAUTHORIZED, data: "bad username and/or password", isAdmin: true };
-			}
-
-			await this._resetAdminLoginFailures(nodeElement);
 			const tokenpayload = await TokenService.getInstance().generateTokenForAdmin(adminNodeFound);
 			return { code: HTTP_CODES.OK, data: tokenpayload, isAdmin: true };
 		});
+	}
+
+	/**
+	 * Compares a password with the admin's one, counting the failures toward the lockout.
+	 * Every admin password comparison must go through here (login and password change).
+	 * Call it inside _serializeAdminAuthentication.
+	 */
+	private async _checkAdminPassword(nodeElement: any, password: string): Promise<"ok" | "invalid" | "locked"> {
+		const now = Date.now();
+		const lockedUntil = this._getModelNumber(nodeElement, "lockedUntil");
+
+		if (lockedUntil > now) return "locked";
+		if (lockedUntil > 0) await this._resetAdminLoginFailures(nodeElement);
+
+		const passwordMatch = await _comparePassword(password || "", nodeElement.password.get());
+		if (passwordMatch) {
+			await this._resetAdminLoginFailures(nodeElement);
+			return "ok";
+		}
+
+		const failedAttempts = this._getModelNumber(nodeElement, "failedLoginAttempts") + 1;
+		const maxAttempts = this._getPositiveIntegerEnv("ADMIN_LOGIN_MAX_ATTEMPTS", 5);
+		await this._setModelNumber(nodeElement, "failedLoginAttempts", failedAttempts);
+
+		if (failedAttempts >= maxAttempts) {
+			const lockoutMs = this._getPositiveIntegerEnv("ADMIN_LOGIN_LOCKOUT_MS", 15 * 60 * 1000);
+			await this._setModelNumber(nodeElement, "lockedUntil", now + lockoutMs);
+			return "locked";
+		}
+		return "invalid";
 	}
 
 	private _getPositiveIntegerEnv(name: string, fallback: number): number {
@@ -359,32 +370,25 @@ export class UserListService {
 	 * @returns A promise resolving to an object with HTTP code and user data or error message.
 	 */
 	public async authenticateUserViaAuthPlateform(credentials: IUserCredential): Promise<{ code: HTTP_CODES; data: any }> {
-		const authPlateformCredential = await _getAuthPlateformInfo();
-		const platformToken = authPlateformCredential.tokenBosToAdmin;
-
-		if (!authPlateformCredential.urlAdmin || !platformToken) {
-			return { code: HTTP_CODES.UNAUTHORIZED, data: "bad credential" };
-		}
-
-		const url = `${authPlateformCredential.urlAdmin.replace(/\/$/, "")}/users/login`;
-
-		return axios
-			.post(url, credentials, {
-				headers: { "Content-Type": "application/json", "x-access-token": platformToken },
+		return AuthentificationService.getInstance().withPlatformToken(async (credential) => {
+			const response = await axios.post(`${credential.urlAdmin}/users/login`, credentials, {
+				headers: { "Content-Type": "application/json", "x-access-token": credential.tokenBosToAdmin },
 				timeout: 10_000,
-			})
-			.then(async (response) => {
-				if (!response.data || typeof response.data.token !== "string" || !response.data.token || typeof response.data.userId !== "string" || !response.data.userId) {
-					return { code: HTTP_CODES.UNAUTHORIZED, data: "bad credential" };
-				}
+			});
+			return { response, credential };
+		}, { invalidTokenIsPlatformToken: true }).then(async ({ response, credential }) => {
+			if (!response.data || typeof response.data.token !== "string" || !response.data.token || typeof response.data.userId !== "string" || !response.data.userId) {
+				return { code: HTTP_CODES.UNAUTHORIZED, data: "bad credential" };
+			}
 
-				const payload = await this.getUserDataFormatted(response.data, authPlateformCredential);
-				if (!payload?.userInfo || !payload?.profile || Object.keys(payload.profile).length === 0) {
-					return { code: HTTP_CODES.UNAUTHORIZED, data: "bad credential" };
-				}
-				return { code: HTTP_CODES.OK, data: payload };
-			})
-			.catch(() => {
+			const payload = await this.getUserDataFormatted(response.data, credential);
+			if (!payload?.userInfo || !payload?.profile || Object.keys(payload.profile).length === 0) {
+				return { code: HTTP_CODES.UNAUTHORIZED, data: "bad credential" };
+			}
+			return { code: HTTP_CODES.OK, data: payload };
+		})
+			.catch((error) => {
+				console.warn("Auth platform login or platform token renewal refused:", error?.response?.status, error?.response?.data?.error || error?.message);
 				return { code: HTTP_CODES.UNAUTHORIZED, data: "bad credential" };
 			});
 	}

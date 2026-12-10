@@ -29,15 +29,7 @@ import axios from 'axios';
 
 export async function runStartupTask() {
     
-    const logPath = path.resolve(__dirname, '../.admin.log');
-    const logContent = fs.readFileSync(logPath, 'utf8');
-    const lastLine = logContent.trim().split('\n').pop();
-    if (!lastLine) throw new Error('No log line found');
-  
-    const match = lastLine.match(/->\s*(\{.*\})$/);
-    if (!match) throw new Error('Could not extract credentials JSON');
-  
-    const credentials = JSON.parse(match[1]);
+    const credentials = JSON.parse(fs.readFileSync(path.resolve(__dirname, '../.admin-initial-password'), 'utf8'));
 
     const url = `${process.env.SERVER_PROTOCOL}://localhost:${process.env.SERVER_PORT}`
     const authResponse = await axios.post(`${url}/api/v1/auth`, credentials);

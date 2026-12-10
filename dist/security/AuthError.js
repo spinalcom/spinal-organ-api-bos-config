@@ -23,7 +23,7 @@
  * <http://resources.spinalcom.com/licenses.pdf>.
  */
 Object.defineProperty(exports, "__esModule", { value: true });
-exports.OtherError = exports.AuthError = void 0;
+exports.OtherError = exports.PasswordChangeRequiredError = exports.AuthError = void 0;
 const constant_1 = require("../constant");
 class AuthError extends Error {
     code = constant_1.HTTP_CODES.UNAUTHORIZED;
@@ -32,6 +32,10 @@ class AuthError extends Error {
     }
 }
 exports.AuthError = AuthError;
+class PasswordChangeRequiredError extends AuthError {
+    code = constant_1.HTTP_CODES.FORBIDDEN;
+}
+exports.PasswordChangeRequiredError = PasswordChangeRequiredError;
 class OtherError extends Error {
     code;
     constructor(code, message) {

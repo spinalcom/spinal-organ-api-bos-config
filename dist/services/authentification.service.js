@@ -28,16 +28,17 @@ const axios_1 = require("axios");
 const configFile_service_1 = require("./configFile.service");
 const constant_1 = require("../constant");
 const jwt = require("jsonwebtoken");
-const uuid_1 = require("uuid");
+const crypto_1 = require("crypto");
 const userProfile_service_1 = require("./userProfile.service");
 const appProfile_service_1 = require("./appProfile.service");
 const userList_services_1 = require("./userList.services");
 const AuthError_1 = require("../security/AuthError");
 const codeUnique_service_1 = require("./codeUnique.service");
 const appList_services_1 = require("./appList.services");
-const token_service_1 = require("./token.service");
+const platformClientSecret_1 = require("../security/platformClientSecret");
 class AuthentificationService {
     static instance;
+    platformTokenRenewal;
     authPlatformIsConnected = false;
     constructor() { }
     static getInstance() {
@@ -45,7 +46,16 @@ class AuthentificationService {
             this.instance = new AuthentificationService();
         return this.instance;
     }
-    async init() { }
+    async init() {
+        const context = await configFile_service_1.configServiceInstance.getContext(constant_1.BOS_CREDENTIAL_CONTEXT_NAME);
+        const encrypted = context?.info.encryptedClientSecret?.get();
+        if (!encrypted?.startsWith("v1."))
+            return;
+        const url = this._platformSecretUrl(context.info.urlAdmin.get());
+        const clientId = context.info.clientId.get();
+        const secret = (0, platformClientSecret_1.decryptPlatformClientSecret)(encrypted, url, clientId);
+        context.info.mod_attr("encryptedClientSecret", (0, platformClientSecret_1.encryptPlatformClientSecret)(secret, url, clientId));
+    }
     consumeCodeUnique(code) {
         try {
             return codeUnique_service_1.SpinalCodeUniqueService.getInstance().consumeCode(code);
@@ -62,58 +72,63 @@ class AuthentificationService {
         let infoFormatted = this._formatInfo(info);
         return appList_services_1.AppListService.getInstance().authenticateApplication(infoFormatted);
     }
-    async updateUserPassword(data) {
+    /**
+     * Changes a platform user's password with the user's own token: the authentication platform
+     * only allows it with the user's "self:password:update" scope, never with the BOS server token.
+     */
+    async updateUserPassword(data, userToken) {
         let pamCredentials = await this.getBosToAdminCredential();
         if (!pamCredentials)
             throw new AuthError_1.OtherError(constant_1.HTTP_CODES.UNAUTHORIZED, "No BOS to admin registered");
-        const { urlAdmin, tokenBosToAdmin } = pamCredentials;
-        const url = `${urlAdmin}/users/${data.username}/updatePassword`;
+        const { urlAdmin } = pamCredentials;
+        const url = `${urlAdmin.replace(/\/$/, "")}/users/${encodeURIComponent(data.username)}/updatePassword`;
         return axios_1.default
-            .put(url, { userLastPassword: data.oldPassword, newPassword: data.newPassword }, { headers: { "Content-Type": "application/json", "x-access-token": tokenBosToAdmin } })
+            .put(url, { userLastPassword: data.oldPassword, newPassword: data.newPassword }, { headers: { "Content-Type": "application/json", Authorization: `Bearer ${userToken}` } })
             .then((result) => result.data)
             .catch((error) => {
             const statusCode = error?.response?.status || constant_1.HTTP_CODES.BAD_REQUEST;
-            const message = error?.response?.data?.message || error?.message || "Unable to update user password";
+            const data = error?.response?.data;
+            const message = data?.message || data?.error || error?.message || "Unable to update user password";
             throw new AuthError_1.OtherError(statusCode, message);
         });
     }
     /**
      * Registers the client to the admin authentication server.
      *
-     * @param urlAdmin - The URL of the admin authentication server. Must start with "http://" or "https://".
+     * @param urlAdmin - The HTTPS URL of the admin authentication server.
      * @param clientId - The client ID used for registration.
      * @param clientSecret - The client secret used for registration.
      * @returns A promise that resolves to the registered BOS credentials.
      * @throws {Error} If any of the parameters are invalid or if the registration request fails.
      */
-    registerToAdmin(urlAdmin, clientId, clientSecret) {
-        if (!urlAdmin || !/^https?:\/\//.test(urlAdmin))
-            throw new Error("AUTH_SERVER_URL is not valid!");
-        if (!clientId)
-            throw new Error("AUTH_CLIENT_ID is not valid!");
-        if (!clientSecret)
-            throw new Error("AUTH_CLIENT_SECRET is not valid!");
-        if (urlAdmin[urlAdmin.length - 1] === "/") {
-            urlAdmin = urlAdmin.substring(0, urlAdmin.lastIndexOf("/"));
-        }
-        return axios_1.default
-            .post(`${urlAdmin}/register`, {
-            // platformCreationParms: pamInfo,
-            clientId,
-            clientSecret,
-        })
-            .then((result) => {
-            result.data.url = urlAdmin;
-            result.data.clientId = clientId;
+    async registerToAdmin(urlAdmin, clientId, clientSecret) {
+        const url = this._platformSecretUrl(urlAdmin, false);
+        const encrypted = this._encryptClientSecret(clientSecret, url, clientId);
+        try {
+            const { data } = await axios_1.default.post(`${url}/register`, { clientId, clientSecret }, { timeout: 10_000, maxRedirects: 0 });
+            if (typeof data?.id !== "string" || !data.id || typeof data.TokenBosAdmin !== "string" || !data.TokenBosAdmin) {
+                throw new AuthError_1.OtherError(constant_1.HTTP_CODES.BAD_GATEWAY, "Auth returned an invalid platform registration");
+            }
+            const context = await this._getOrCreateContext(constant_1.BOS_CREDENTIAL_CONTEXT_NAME, constant_1.BOS_CREDENTIAL_CONTEXT_TYPE);
+            for (const [key, value] of Object.entries({
+                tokenBosToAdmin: data.TokenBosAdmin,
+                pamName: data.name || "",
+                idPlateform: data.id,
+                urlAdmin: url,
+                clientId,
+                encryptedClientSecret: encrypted,
+            }))
+                context.info.mod_attr(key, value);
             this.authPlatformIsConnected = true;
-            return this._editBosCredential(result.data);
-        })
-            .catch((error) => {
+            return this._publicBosCredential(context.info.get());
+        }
+        catch (error) {
             this.authPlatformIsConnected = false;
-            const statusCode = error?.response?.status || constant_1.HTTP_CODES.BAD_REQUEST;
-            const message = error?.response?.data?.message || error?.message || "Unable to update user password";
-            throw new AuthError_1.OtherError(statusCode, message);
-        });
+            if (!axios_1.default.isAxiosError(error))
+                throw error;
+            const status = error.response?.status;
+            throw new AuthError_1.OtherError(status === 400 || status === 401 ? status : constant_1.HTTP_CODES.BAD_GATEWAY, "Auth platform registration failed");
+        }
     }
     /**
      * Retrieves the BOS to Admin credentials from the configuration context.
@@ -130,7 +145,97 @@ class AuthentificationService {
         let context = await configFile_service_1.configServiceInstance.getContext(constant_1.BOS_CREDENTIAL_CONTEXT_NAME);
         if (!context)
             return;
-        return context.info.get();
+        return this._publicBosCredential(context.info.get());
+    }
+    _publicBosCredential({ encryptedClientSecret, clientSecret, ...credential }) {
+        return { ...credential, hasClientSecret: !!encryptedClientSecret };
+    }
+    _platformSecretUrl(value, allowLoopback = (process.env.BOS_ALLOW_HTTP_LOOPBACK_AUTH ?? "true") === "true") {
+        if (!URL.canParse(value))
+            throw new AuthError_1.OtherError(constant_1.HTTP_CODES.BAD_REQUEST, "Invalid Auth URL");
+        const url = new URL(value);
+        const httpLoopback = allowLoopback && url.protocol === "http:"
+            && ["localhost", "127.0.0.1", "[::1]"].includes(url.hostname);
+        if ((url.protocol !== "https:" && !httpLoopback) || url.username || url.password || url.search || url.hash) {
+            throw new AuthError_1.OtherError(constant_1.HTTP_CODES.BAD_REQUEST, "Platform client secrets require HTTPS unless recovering an existing local platform with HTTP loopback enabled");
+        }
+        return url.href.replace(/\/+$/, "");
+    }
+    _encryptClientSecret(secret, url, clientId) {
+        if (!clientId || !secret || Buffer.byteLength(secret) > 72) {
+            throw new AuthError_1.OtherError(constant_1.HTTP_CODES.BAD_REQUEST, "Invalid platform client credentials");
+        }
+        return (0, platformClientSecret_1.encryptPlatformClientSecret)(secret, url, clientId);
+    }
+    async _readPlatformClientSecret(url, clientId) {
+        const context = await configFile_service_1.configServiceInstance.getContext(constant_1.BOS_CREDENTIAL_CONTEXT_NAME);
+        const encrypted = context?.info.encryptedClientSecret?.get();
+        if (!encrypted)
+            throw new AuthError_1.OtherError(constant_1.HTTP_CODES.INTERNAL_ERROR, "The stored platform client secret is missing");
+        return (0, platformClientSecret_1.decryptPlatformClientSecret)(encrypted, this._platformSecretUrl(url), clientId);
+    }
+    async savePlatformClientSecret(clientSecret) {
+        const context = await configFile_service_1.configServiceInstance.getContext(constant_1.BOS_CREDENTIAL_CONTEXT_NAME);
+        const existing = context?.info.get();
+        if (!existing?.urlAdmin || !existing.clientId) {
+            throw new AuthError_1.OtherError(constant_1.HTTP_CODES.NOT_FOUND, "No authentication platform registered");
+        }
+        const url = this._platformSecretUrl(existing.urlAdmin);
+        const encryptedClientSecret = this._encryptClientSecret(clientSecret, url, existing.clientId);
+        const token = await this._requestPlatformToken(url, { clientId: existing.clientId, clientSecret });
+        if (context.info.urlAdmin.get() !== existing.urlAdmin || context.info.clientId.get() !== existing.clientId) {
+            throw new AuthError_1.OtherError(constant_1.HTTP_CODES.BAD_REQUEST, "The registered authentication platform changed during the request");
+        }
+        context.info.mod_attr("encryptedClientSecret", encryptedClientSecret);
+        context.info.mod_attr("tokenBosToAdmin", token);
+        return this._publicBosCredential(context.info.get());
+    }
+    async withPlatformToken(request, { invalidTokenIsPlatformToken = false } = {}) {
+        const credential = await this.getBosToAdminCredential();
+        if (!credential?.urlAdmin) {
+            throw new AuthError_1.OtherError(constant_1.HTTP_CODES.UNAUTHORIZED, "No authentication platform credential registered");
+        }
+        const urlAdmin = credential.urlAdmin.replace(/\/$/, "");
+        const currentToken = credential.tokenBosToAdmin;
+        // Expiry is only a renewal hint; Auth verifies both credentials.
+        const expiresAt = currentToken && jwt.decode(currentToken)?.exp;
+        if (!currentToken || (typeof expiresAt === "number" && expiresAt <= Math.floor(Date.now() / 1000) + 5)) {
+            const { token } = await this.updateBosTokenInAuthPlatform(currentToken);
+            return request({ ...credential, urlAdmin, tokenBosToAdmin: token });
+        }
+        try {
+            return await request({ ...credential, urlAdmin });
+        }
+        catch (error) {
+            if (!axios_1.default.isAxiosError(error) || error.response?.status !== constant_1.HTTP_CODES.UNAUTHORIZED)
+                throw error;
+            const { error: message, errorCode } = error.response.data ?? {};
+            const platformAuthFailure = errorCode === "AUTH_ERROR" && [
+                "INVALID_TOKEN", "jwt expired", "invalid signature", "invalid token", "jwt malformed", "Invalid token: access token has expired",
+            ].includes(message);
+            if (!platformAuthFailure && !(invalidTokenIsPlatformToken && message === "INVALID_TOKEN"))
+                throw error;
+            const { token } = await this.updateBosTokenInAuthPlatform(currentToken);
+            return request({ ...credential, urlAdmin, tokenBosToAdmin: token });
+        }
+    }
+    async verifyAuthPlatformRequest(token, operation) {
+        try {
+            const { data } = await this.withPlatformToken((credential) => axios_1.default.post(`${credential.urlAdmin}/platforms/verifyBosRequest`, { token, operation }, {
+                headers: { Authorization: `Bearer ${credential.tokenBosToAdmin}` },
+                timeout: 5_000,
+                maxRedirects: 0,
+            }));
+            if (data?.valid !== true)
+                throw new Error("Missing token verification result");
+            return true;
+        }
+        catch (error) {
+            if (axios_1.default.isAxiosError(error) && error.response?.status === constant_1.HTTP_CODES.FORBIDDEN)
+                return false;
+            console.warn("Could not verify Auth platform request:", axios_1.default.isAxiosError(error) ? error.response?.status || error.code : "verification failed");
+            throw new AuthError_1.OtherError(constant_1.HTTP_CODES.BAD_GATEWAY, "Could not verify Auth platform request");
+        }
     }
     /**
      * Deletes the BOS and admin credential contexts from the configuration graph.
@@ -156,21 +261,60 @@ class AuthentificationService {
      * @returns A promise that resolves to the updated token data.
      * @memberof AuthentificationService
      */
-    async updateBosTokenInAuthPlatform() {
-        let pamCredentials = await this.getBosToAdminCredential();
-        if (!pamCredentials)
-            throw new Error("No admin registered, register an admin and retry !");
+    async updateBosTokenInAuthPlatform(rejectedToken) {
+        if (this.platformTokenRenewal)
+            return this.platformTokenRenewal;
+        this.platformTokenRenewal = this._renewBosToken(rejectedToken);
+        try {
+            return await this.platformTokenRenewal;
+        }
+        finally {
+            this.platformTokenRenewal = undefined;
+        }
+    }
+    async _renewBosToken(rejectedToken) {
+        const pamCredentials = await this.getBosToAdminCredential();
+        if (!pamCredentials?.urlAdmin || !pamCredentials.clientId) {
+            throw new AuthError_1.OtherError(constant_1.HTTP_CODES.UNAUTHORIZED, "No authentication platform credential registered");
+        }
         const { urlAdmin, clientId, tokenBosToAdmin } = pamCredentials;
-        return axios_1.default
-            .post(`${urlAdmin}/platforms/updatePlatformToken`, { clientId, token: tokenBosToAdmin }, {
+        if (rejectedToken && tokenBosToAdmin && tokenBosToAdmin !== rejectedToken) {
+            return { token: tokenBosToAdmin, code: constant_1.HTTP_CODES.OK };
+        }
+        const clientSecret = pamCredentials.hasClientSecret ? await this._readPlatformClientSecret(urlAdmin, clientId) : undefined;
+        if (!clientSecret && !tokenBosToAdmin) {
+            throw new AuthError_1.OtherError(constant_1.HTTP_CODES.UNAUTHORIZED, "Save the platform client secret in BOS to recover the platform token");
+        }
+        const body = clientSecret ? { clientId, clientSecret } : { clientId, token: tokenBosToAdmin };
+        const token = await this._requestPlatformToken(urlAdmin, body);
+        await this._saveOrEditBosCredentials({ token });
+        return { token, code: constant_1.HTTP_CODES.OK };
+    }
+    async _requestPlatformToken(url, body) {
+        const usesSecret = "clientSecret" in body;
+        const base = usesSecret ? this._platformSecretUrl(url) : url.replace(/\/+$/, "");
+        const endpoint = `${base}/platforms/${usesSecret ? "renewPlatformToken" : "updatePlatformToken"}`;
+        const loopback = usesSecret && base.startsWith("http://") ? new URL(endpoint) : undefined;
+        // Pin localhost to loopback instead of trusting DNS for plaintext credentials.
+        if (loopback?.hostname === "localhost")
+            loopback.hostname = "127.0.0.1";
+        const { data } = await axios_1.default.post(loopback?.href ?? endpoint, body, {
             headers: { "Content-Type": "application/json" },
-        })
-            .then(async (result) => {
-            if (result.data.error)
-                throw new Error(result.data.error);
-            await this._saveOrEditBosCredentials({ token: result.data.token });
-            return result.data;
+            timeout: 10_000,
+            maxRedirects: 0,
+            ...(loopback && { proxy: false }),
+        }).catch((error) => {
+            if (!axios_1.default.isAxiosError(error))
+                throw error;
+            const rejected = error.response?.status === constant_1.HTTP_CODES.UNAUTHORIZED;
+            throw new AuthError_1.OtherError(rejected ? constant_1.HTTP_CODES.UNAUTHORIZED : constant_1.HTTP_CODES.BAD_GATEWAY, rejected && usesSecret ? "Auth rejected the configured platform client credentials" :
+                rejected ? "Auth refused token renewal; save the platform client secret in BOS to recover the platform token" :
+                    "Auth platform token renewal request failed");
         });
+        if (typeof data?.token !== "string" || !data.token) {
+            throw new AuthError_1.OtherError(constant_1.HTTP_CODES.BAD_GATEWAY, "Auth did not return a replacement platform token");
+        }
+        return data.token;
     }
     /**
      * Saves or edits PAM credentials in the graph.
@@ -198,28 +342,21 @@ class AuthentificationService {
                     context.info.mod_attr(mappedKey, bosCredential[key]);
             }
         }
-        return context.info.get();
+        return this._publicBosCredential(context.info.get());
     }
     // Admin credential
     /**
-     * Creates a new set of admin credentials by generating a unique client ID and a JWT token.
+     * Creates a persistent BOS identifier for platform synchronization.
      * The generated credentials are then saved or updated using the `editAdminCredential` method.
      *
      * @returns A promise that resolves to the newly created admin credential object.
      */
     createAdminCredential() {
-        const tokenKey = token_service_1.TokenService.getInstance().getOrGenerateTokenKey();
-        const clientId = (0, uuid_1.v4)();
-        const token = jwt.sign({ clientId, type: "ADMIN SERVER" }, tokenKey);
-        return this.editAdminCredential({
-            idPlatformOfAdmin: clientId,
-            TokenAdminToPam: token,
-        });
+        return this.editAdminCredential({ idPlatformOfAdmin: (0, crypto_1.randomUUID)() });
     }
     async editAdminCredential(admin) {
         const context = await this._getOrCreateContext(constant_1.ADMIN_CREDENTIAL_CONTEXT_NAME, constant_1.ADMIN_CREDENTIAL_CONTEXT_TYPE);
         context.info.mod_attr("idPlatformOfAdmin", admin.idPlatformOfAdmin);
-        context.info.mod_attr("TokenAdminToPam", admin.TokenAdminToPam);
         return admin;
     }
     /**
@@ -234,7 +371,7 @@ class AuthentificationService {
         let context = await configFile_service_1.configServiceInstance.getContext(constant_1.ADMIN_CREDENTIAL_CONTEXT_NAME);
         if (!context)
             return;
-        return context.info.get();
+        return { idPlatformOfAdmin: context.info.idPlatformOfAdmin.get() };
     }
     /**
      * Sends data to the admin endpoint for registration or update.
@@ -247,29 +384,17 @@ class AuthentificationService {
      * @throws Error if no admin is registered.
      */
     async sendBosInfoToAuth() {
-        const bosCredential = await this.getBosToAdminCredential();
-        if (!bosCredential)
-            throw new Error("No admin registered, register an admin and retry !");
         const adminCredential = await this._getOrCreateAdminCredential(true);
         if (!adminCredential)
             throw new Error("No admin registered, register an admin and retry !");
-        // const endpoint = "register";
-        const data = await this._getRequestBody(bosCredential, adminCredential);
-        if (bosCredential.urlAdmin?.endsWith("/"))
-            bosCredential.urlAdmin = bosCredential.urlAdmin.replace(/\/$/, "");
-        return axios_1.default
-            .put(`${bosCredential.urlAdmin}/register`, data, {
-            headers: {
-                "Content-Type": "application/json",
-            },
-        })
-            .catch(async (err) => {
-            if (err.response?.status === constant_1.HTTP_CODES.UNAUTHORIZED) {
-                await this.updateBosTokenInAuthPlatform();
-                return this.sendBosInfoToAuth();
-            }
-            throw err;
-        });
+        return this.withPlatformToken(async (bosCredential) => {
+            const data = await this._getRequestBody(bosCredential, adminCredential);
+            return axios_1.default.put(`${bosCredential.urlAdmin}/register`, data, {
+                headers: {
+                    "Content-Type": "application/json",
+                },
+            });
+        }, { invalidTokenIsPlatformToken: true });
     }
     //////////////////////////////////////////////////
     //                      PRIVATE                 //
@@ -312,25 +437,8 @@ class AuthentificationService {
             TokenBosAdmin: bosCredential.tokenBosToAdmin,
             platformId: bosCredential.idPlateform,
             jsonData: await this.getJsonData(),
-            TokenAdminBos: adminCredential.TokenAdminToPam,
             idPlatformOfAdmin: adminCredential.idPlatformOfAdmin,
         });
-    }
-    async _editBosCredential(bosCredential) {
-        const context = await this._getOrCreateContext(constant_1.BOS_CREDENTIAL_CONTEXT_NAME, constant_1.BOS_CREDENTIAL_CONTEXT_TYPE);
-        const contextInfo = context.info;
-        if (bosCredential.TokenBosAdmin)
-            contextInfo.mod_attr("tokenBosToAdmin", bosCredential.TokenBosAdmin);
-        if (bosCredential.name)
-            contextInfo.mod_attr("pamName", bosCredential.name);
-        if (bosCredential.id)
-            contextInfo.mod_attr("idPlateform", bosCredential.id);
-        if (bosCredential.url)
-            contextInfo.mod_attr("urlAdmin", bosCredential.url);
-        // if (bosCredential.registerKey) contextInfo.mod_attr("registerKey", bosCredential.registerKey);
-        if (bosCredential.clientId)
-            contextInfo.mod_attr("clientId", bosCredential.clientId);
-        return contextInfo.get();
     }
     _formatUserProfiles() {
         return userProfile_service_1.UserProfileService.getInstance()

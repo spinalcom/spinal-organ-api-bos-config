@@ -1,6 +1,12 @@
 import * as express from "express";
 import { ValidateError } from "tsoa";
 export declare function useHubProxy(app: express.Express): void;
+/**
+ * The hub GET routes that take passwords in the query string (audit 7.7.4.5) answer 410 and name the
+ * POST route to use instead. HUB_LEGACY_GET_AUTH_ROUTES=true relays them again, only for the time
+ * needed to move old clients (spinal-core-connectorjs) to the POST routes.
+ */
+export declare function useHubGetRoutesWithSecrets(app: express.Express, proxyHub: express.RequestHandler): void;
 export declare function useClientMiddleWare(app: express.Express): void;
 /**
  * Puts a login in front of the documentation pages and of the swagger files
@@ -22,6 +28,13 @@ export declare function initSwagger(app: express.Express): void;
  */
 export declare function injectAdminRoutesIntoApiDocs(routeKeys?: string[]): void;
 export declare function useApiMiddleWare(app: express.Express): void;
+/**
+ * Uploaded documents must never be rendered as active browser content. This
+ * middleware runs before the download route supplied by spinal-organ-api-server
+ * and prevents that route from restoring a browser-executable MIME type.
+ */
+export declare function preventActiveFileExecution(app: express.Express): void;
+export declare function enforceSafeFileDownload(_req: express.Request, res: express.Response, next: express.NextFunction): void;
 export declare function errorHandler(err: unknown, req: express.Request, res: express.Response, next: express.NextFunction): express.Response | void;
 export declare function _formatValidationError(err: ValidateError): {
     message: string;

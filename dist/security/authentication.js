@@ -23,6 +23,7 @@
  * <http://resources.spinalcom.com/licenses.pdf>.
  */
 Object.defineProperty(exports, "__esModule", { value: true });
+exports.isPasswordChangeRequired = isPasswordChangeRequired;
 exports.expressAuthentication = expressAuthentication;
 exports.isAdminOrHasAccessToAdminApp = isAdminOrHasAccessToAdminApp;
 exports.checkIfItIsAdmin = checkIfItIsAdmin;
@@ -36,12 +37,33 @@ const utils_1 = require("./utils");
 const AuthError_1 = require("./AuthError");
 const adminProfile_service_1 = require("../services/adminProfile.service");
 const findNodeBySearchKey_1 = require("../utils/findNodeBySearchKey");
+// routes still usable by an account that must change its password. The "all" routes (like
+// /session and /session/logout) are not checked either: the check only runs when tsoa protects
+// a route (securityName set), not when a route calls expressAuthentication itself.
+const PASSWORD_CHANGE_ALLOWED_ROUTES = ["/api/v1/update_user_password"];
+function isPasswordChangeRequired(tokenInfo) {
+    return tokenInfo?.userInfo?.mustChangePassword === true;
+}
+function assertPasswordChangeNotRequired(request, tokenInfo) {
+    if (!isPasswordChangeRequired(tokenInfo))
+        return;
+    if (PASSWORD_CHANGE_ALLOWED_ROUTES.includes(request.path.replace(/\/+$/, "")))
+        return;
+    throw new AuthError_1.PasswordChangeRequiredError(constant_1.SECURITY_MESSAGES.PASSWORD_CHANGE_REQUIRED);
+}
 async function expressAuthentication(request, securityName, scopes) {
     if (securityName === constant_1.SECURITY_NAME.all)
         return;
     const token = (0, utils_1.getToken)(request);
     if (!token)
         throw new AuthError_1.AuthError(constant_1.SECURITY_MESSAGES.INVALID_TOKEN);
+    if (!securityName)
+        return token;
+    // an invalid token is left to the route, which answers with its own message
+    const tokenInfo = await services_1.TokenService.getInstance()
+        .tokenIsValid(token)
+        .catch(() => null);
+    assertPasswordChangeNotRequired(request, tokenInfo);
     return token;
 }
 async function isAdminOrHasAccessToAdminApp(request, adminAppName = "") {
@@ -90,15 +112,15 @@ async function checkAndGetTokenInfo(request) {
         throw new AuthError_1.AuthError(constant_1.SECURITY_MESSAGES.INVALID_TOKEN);
     return tokenInfo;
 }
-async function checkIfItIsAuthPlateform(request) {
-    const token = (0, utils_1.getToken)(request);
-    if (!token)
+async function checkIfItIsAuthPlateform(request, operation) {
+    const token = /^AuthPlatform ([A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+)$/i.exec(request.headers.authorization || "")?.[1];
+    if (!token || token.length > 2048)
         return false;
-    const authAdmin = await services_1.AuthentificationService.getInstance().getAdminCredential();
-    return token === authAdmin.TokenAdminToPam;
+    return services_1.AuthentificationService.getInstance().verifyAuthPlatformRequest(token, operation);
 }
 async function checkBeforeRedirectToApi(request, securityName, scopes) {
     const tokenInfo = await checkAndGetTokenInfo(request);
+    assertPasswordChangeNotRequired(request, tokenInfo);
     // get profile Node
     let profileId = tokenInfo.profile.profileId || tokenInfo.profile.userProfileBosConfigId || tokenInfo.profile.appProfileBosConfigId;
     if (!profileId)

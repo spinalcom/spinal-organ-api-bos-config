@@ -25,7 +25,7 @@
 import cors = require("cors");
 import * as express from "express";
 import * as path from "path";
-import { HTTP_CODES, SECURITY_NAME, routesToProxy } from "../constant";
+import { HTTP_CODES, SECURITY_NAME, hubGetRoutesWithSecrets, routesToProxy } from "../constant";
 var proxy = require("express-http-proxy");
 import * as swaggerUi from "swagger-ui-express";
 import { ValidateError } from "tsoa";
@@ -64,6 +64,14 @@ export function useHubProxy(app: express.Express) {
 		proxyReqPathResolver: function (req: any) {
 			return req.originalUrl;
 		},
+		// body-parser has already read the body: the proxy re-sends it as JSON, so say it is JSON
+		// (a form-urlencoded login would otherwise reach the hub with a header that no longer matches)
+		proxyReqOptDecorator: function (proxyReqOpts: any, srcReq: express.Request) {
+			if (srcReq.method === "POST" && srcReq.body && typeof srcReq.body === "object" && !Buffer.isBuffer(srcReq.body)) {
+				proxyReqOpts.headers["content-type"] = "application/json";
+			}
+			return proxyReqOpts;
+		},
 	});
 
 	for (const routeToProxy of routesToProxy.get) {
@@ -71,6 +79,32 @@ export function useHubProxy(app: express.Express) {
 	}
 	for (const routeToProxy of routesToProxy.post) {
 		app.post(routeToProxy, proxyHub);
+	}
+	useHubGetRoutesWithSecrets(app, proxyHub);
+}
+
+/**
+ * The hub GET routes that take passwords in the query string (audit 7.7.4.5) answer 410 and name the
+ * POST route to use instead. HUB_LEGACY_GET_AUTH_ROUTES=true relays them again, only for the time
+ * needed to move old clients (spinal-core-connectorjs) to the POST routes.
+ */
+export function useHubGetRoutesWithSecrets(app: express.Express, proxyHub: express.RequestHandler) {
+	const legacyEnabled = process.env.HUB_LEGACY_GET_AUTH_ROUTES === "true";
+	if (legacyEnabled) console.warn("HUB_LEGACY_GET_AUTH_ROUTES=true: hub passwords are accepted in URLs (audit 7.7.4.5), disable it once the clients use the POST routes");
+
+	for (const [getRoute, postRoute] of Object.entries(hubGetRoutesWithSecrets)) {
+		if (legacyEnabled && postRoute) {
+			app.get(getRoute, proxyHub);
+			continue;
+		}
+		app.get(getRoute, (_req, res) => {
+			res.set("Cache-Control", "no-store");
+			res.status(410).send({
+				status: 410,
+				message: postRoute ? `${getRoute} is no longer available: send the credentials in the body of POST ${postRoute}` : `${getRoute} is no longer available`,
+				...(postRoute ? { replacement: { method: "POST", path: postRoute } } : {}),
+			});
+		});
 	}
 }
 
@@ -230,13 +264,37 @@ export function useApiMiddleWare(app: express.Express) {
 	app.use(bodyParser.urlencoded({ extended: true }));
 }
 
+/**
+ * Uploaded documents must never be rendered as active browser content. This
+ * middleware runs before the download route supplied by spinal-organ-api-server
+ * and prevents that route from restoring a browser-executable MIME type.
+ */
+export function preventActiveFileExecution(app: express.Express): void {
+	app.use(/^\/api\/v1\/node\/[^/]+\/download_file(?:\/|$)/, enforceSafeFileDownload);
+}
+
+export function enforceSafeFileDownload(_req: express.Request, res: express.Response, next: express.NextFunction): void {
+	const setHeader = res.setHeader.bind(res);
+
+	res.setHeader = ((name: string, value: number | string | readonly string[]) => {
+		if (name.toLowerCase() === "content-type") value = "application/octet-stream";
+		return setHeader(name, value);
+	}) as typeof res.setHeader;
+
+	res.setHeader("Content-Type", "application/octet-stream");
+	res.setHeader("Content-Disposition", "attachment");
+	res.setHeader("X-Content-Type-Options", "nosniff");
+	res.setHeader("Content-Security-Policy", "default-src 'none'; sandbox");
+	next();
+}
+
 export function errorHandler(err: unknown, req: express.Request, res: express.Response, next: express.NextFunction): express.Response | void {
 	if (err instanceof ValidateError) {
 		return res.status(HTTP_CODES.BAD_REQUEST).send(_formatValidationError(err));
 	}
 
 	if (err instanceof AuthError) {
-		return res.status(HTTP_CODES.UNAUTHORIZED).send({ message: err.message });
+		return res.status(err.code || HTTP_CODES.UNAUTHORIZED).send({ message: err.message });
 	}
 
 	if (err instanceof Error) {

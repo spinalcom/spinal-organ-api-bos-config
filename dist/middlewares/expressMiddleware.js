@@ -24,11 +24,14 @@
  */
 Object.defineProperty(exports, "__esModule", { value: true });
 exports.useHubProxy = useHubProxy;
+exports.useHubGetRoutesWithSecrets = useHubGetRoutesWithSecrets;
 exports.useClientMiddleWare = useClientMiddleWare;
 exports.useDocsAuthentication = useDocsAuthentication;
 exports.initSwagger = initSwagger;
 exports.injectAdminRoutesIntoApiDocs = injectAdminRoutesIntoApiDocs;
 exports.useApiMiddleWare = useApiMiddleWare;
+exports.preventActiveFileExecution = preventActiveFileExecution;
+exports.enforceSafeFileDownload = enforceSafeFileDownload;
 exports.errorHandler = errorHandler;
 exports._formatValidationError = _formatValidationError;
 exports.authenticateMiddleware = authenticateMiddleware;
@@ -72,12 +75,45 @@ function useHubProxy(app) {
         proxyReqPathResolver: function (req) {
             return req.originalUrl;
         },
+        // body-parser has already read the body: the proxy re-sends it as JSON, so say it is JSON
+        // (a form-urlencoded login would otherwise reach the hub with a header that no longer matches)
+        proxyReqOptDecorator: function (proxyReqOpts, srcReq) {
+            if (srcReq.method === "POST" && srcReq.body && typeof srcReq.body === "object" && !Buffer.isBuffer(srcReq.body)) {
+                proxyReqOpts.headers["content-type"] = "application/json";
+            }
+            return proxyReqOpts;
+        },
     });
     for (const routeToProxy of constant_1.routesToProxy.get) {
         app.get(routeToProxy, proxyHub);
     }
     for (const routeToProxy of constant_1.routesToProxy.post) {
         app.post(routeToProxy, proxyHub);
+    }
+    useHubGetRoutesWithSecrets(app, proxyHub);
+}
+/**
+ * The hub GET routes that take passwords in the query string (audit 7.7.4.5) answer 410 and name the
+ * POST route to use instead. HUB_LEGACY_GET_AUTH_ROUTES=true relays them again, only for the time
+ * needed to move old clients (spinal-core-connectorjs) to the POST routes.
+ */
+function useHubGetRoutesWithSecrets(app, proxyHub) {
+    const legacyEnabled = process.env.HUB_LEGACY_GET_AUTH_ROUTES === "true";
+    if (legacyEnabled)
+        console.warn("HUB_LEGACY_GET_AUTH_ROUTES=true: hub passwords are accepted in URLs (audit 7.7.4.5), disable it once the clients use the POST routes");
+    for (const [getRoute, postRoute] of Object.entries(constant_1.hubGetRoutesWithSecrets)) {
+        if (legacyEnabled && postRoute) {
+            app.get(getRoute, proxyHub);
+            continue;
+        }
+        app.get(getRoute, (_req, res) => {
+            res.set("Cache-Control", "no-store");
+            res.status(410).send({
+                status: 410,
+                message: postRoute ? `${getRoute} is no longer available: send the credentials in the body of POST ${postRoute}` : `${getRoute} is no longer available`,
+                ...(postRoute ? { replacement: { method: "POST", path: postRoute } } : {}),
+            });
+        });
     }
 }
 function useClientMiddleWare(app) {
@@ -227,12 +263,33 @@ function useApiMiddleWare(app) {
     // app.use(express.json());
     app.use(bodyParser.urlencoded({ extended: true }));
 }
+/**
+ * Uploaded documents must never be rendered as active browser content. This
+ * middleware runs before the download route supplied by spinal-organ-api-server
+ * and prevents that route from restoring a browser-executable MIME type.
+ */
+function preventActiveFileExecution(app) {
+    app.use(/^\/api\/v1\/node\/[^/]+\/download_file(?:\/|$)/, enforceSafeFileDownload);
+}
+function enforceSafeFileDownload(_req, res, next) {
+    const setHeader = res.setHeader.bind(res);
+    res.setHeader = ((name, value) => {
+        if (name.toLowerCase() === "content-type")
+            value = "application/octet-stream";
+        return setHeader(name, value);
+    });
+    res.setHeader("Content-Type", "application/octet-stream");
+    res.setHeader("Content-Disposition", "attachment");
+    res.setHeader("X-Content-Type-Options", "nosniff");
+    res.setHeader("Content-Security-Policy", "default-src 'none'; sandbox");
+    next();
+}
 function errorHandler(err, req, res, next) {
     if (err instanceof tsoa_1.ValidateError) {
         return res.status(constant_1.HTTP_CODES.BAD_REQUEST).send(_formatValidationError(err));
     }
     if (err instanceof AuthError_1.AuthError) {
-        return res.status(constant_1.HTTP_CODES.UNAUTHORIZED).send({ message: err.message });
+        return res.status(err.code || constant_1.HTTP_CODES.UNAUTHORIZED).send({ message: err.message });
     }
     if (err instanceof Error) {
         return res.status(constant_1.HTTP_CODES.INTERNAL_ERROR).json({

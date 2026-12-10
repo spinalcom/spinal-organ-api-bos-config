@@ -1,7 +1,9 @@
 .vscode
 .env
+/.env.bos-key-lock/
 node_modules
 .admin.log
+.admin-initial-password
 startupRoutes.json
 cert
 snapshots

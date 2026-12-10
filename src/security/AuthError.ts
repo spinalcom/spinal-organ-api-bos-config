@@ -31,6 +31,10 @@ export class AuthError extends Error {
 	}
 }
 
+export class PasswordChangeRequiredError extends AuthError {
+	code: number = HTTP_CODES.FORBIDDEN;
+}
+
 export class OtherError extends Error {
 	code: number;
 

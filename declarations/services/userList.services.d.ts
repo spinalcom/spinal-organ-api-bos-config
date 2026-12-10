@@ -1,6 +1,8 @@
 import { SpinalContext, SpinalNode } from "spinal-env-viewer-graph-service";
 import { HTTP_CODES } from "../constant";
-import { IUserCredential, IUserInfo, IUserToken } from "../interfaces";
+import { IUserCredential, IUserToken } from "../interfaces";
+export { ADMIN_INITIAL_PASSWORD_FILE } from "../security/initialAdminPassword";
+export declare const ADMIN_LOCKED_MESSAGE = "Admin account temporarily locked";
 export declare class UserListService {
     private static instance;
     context: SpinalContext | undefined;
@@ -89,14 +91,13 @@ export declare class UserListService {
     /**
      * Creates an admin user if one does not already exist.
      *
-     * If a userInfo object is provided, uses its userName and password; otherwise, uses defaults.
-     * Logs the admin credentials to a file for recovery.
-     * Hashes the password before storing.
+     * A cryptographically random password is generated and written once, readable by the
+     * owner only, to ADMIN_INITIAL_PASSWORD_FILE. The file is deleted when the password changes.
+     * Passwords are never logged.
      *
-     * @param userInfo - Optional user information for the admin user.
      * @returns A promise that resolves to the created SpinalNode, or undefined if the user already exists.
      */
-    createAdminUser(userInfo?: IUserInfo): Promise<SpinalNode | undefined>;
+    createAdminUser(): Promise<SpinalNode | undefined>;
     updateAdminUserPassword(data: {
         username: string;
         oldPassword: string;
@@ -124,6 +125,12 @@ export declare class UserListService {
         data: any | string;
         isAdmin: boolean;
     }>;
+    /**
+     * Compares a password with the admin's one, counting the failures toward the lockout.
+     * Every admin password comparison must go through here (login and password change).
+     * Call it inside _serializeAdminAuthentication.
+     */
+    private _checkAdminPassword;
     private _getPositiveIntegerEnv;
     private _getModelNumber;
     private _setModelNumber;

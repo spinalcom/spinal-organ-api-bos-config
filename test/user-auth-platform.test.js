@@ -2,9 +2,10 @@ const assert = require("node:assert/strict");
 const { afterEach, test } = require("node:test");
 const axiosModule = require("axios");
 const axios = axiosModule.default || axiosModule;
-const { HTTP_CODES } = require("../dist/constant.js");
-const { AuthentificationService } = require("../dist/services/authentification.service.js");
-const { UserListService } = require("../dist/services/userList.services.js");
+require("ts-node/register/transpile-only");
+const { HTTP_CODES } = require("../src/constant.ts");
+const { AuthentificationService } = require("../src/services/authentification.service.ts");
+const { UserListService } = require("../src/services/userList.services.ts");
 
 const service = UserListService.getInstance();
 const authenticationService = AuthentificationService.getInstance();
@@ -102,4 +103,59 @@ test("an Auth response without a token is rejected", async () => {
 	const result = await service.authenticateUserViaAuthPlateform({ userName: "alice", password: "secret" });
 
 	assert.equal(result.code, HTTP_CODES.UNAUTHORIZED);
+});
+
+function authRefusal(status, error) {
+	return Object.assign(new axios.AxiosError(error), { response: { status, data: { error } } });
+}
+
+test("Auth rejects the old platform token, then accepts login after BOS renews and stores it", async (t) => {
+	let storedToken = "old-platform-token";
+	authenticationService.getBosToAdminCredential = async () => ({
+		urlAdmin: "https://auth.example.test/",
+		clientId: "bos-client",
+		tokenBosToAdmin: storedToken,
+	});
+	t.mock.method(authenticationService, "_saveOrEditBosCredentials", async ({ token }) => {
+		storedToken = token;
+	});
+	service.getUserDataFormatted = async (data) => ({ ...data, userInfo: { userName: "alice" }, profile: { userProfileBosConfigId: "profile-id" } });
+
+	const credentials = { userName: "alice", password: "new-password" };
+	const calls = [];
+	axios.post = async (url, body, config) => {
+		calls.push(new URL(url).pathname);
+		if (calls.length === 2) {
+			assert.deepEqual(body, { clientId: "bos-client", token: "old-platform-token" });
+			return { data: { code: 200, token: "new-platform-token" } };
+		}
+		assert.deepEqual(body, credentials);
+		assert.equal(config.headers["x-access-token"], storedToken);
+		if (calls.length === 1) throw authRefusal(401, "INVALID_TOKEN");
+		assert.equal(storedToken, "new-platform-token");
+		return { data: { token: "new-user-token", userId: "user-id" } };
+	};
+
+	const result = await service.authenticateUserViaAuthPlateform(credentials);
+	assert.equal(result.code, HTTP_CODES.OK);
+	assert.equal(result.data.token, "new-user-token");
+	assert.deepEqual(calls, ["/users/login", "/platforms/updatePlatformToken", "/users/login"]);
+});
+
+test("a second invalid platform-token response does not trigger a retry loop", async (t) => {
+	authenticationService.getBosToAdminCredential = async () => ({ urlAdmin: "https://auth.example.test", tokenBosToAdmin: "old-platform-token" });
+	const renew = t.mock.method(authenticationService, "updateBosTokenInAuthPlatform", async () => ({ token: "new-platform-token", code: 200 }));
+	let loginCount = 0;
+	axios.post = async () => {
+		loginCount++;
+		throw authRefusal(401, "INVALID_TOKEN");
+	};
+
+	assert.equal((await service.authenticateUserViaAuthPlateform({ userName: "alice", password: "secret" })).code, HTTP_CODES.UNAUTHORIZED);
+	assert.equal(renew.mock.callCount(), 1);
+	assert.equal(loginCount, 2);
+
+	axios.post = async () => { throw authRefusal(401, "ACCOUNT_LOCKED"); };
+	assert.equal((await service.authenticateUserViaAuthPlateform({ userName: "alice", password: "secret" })).code, HTTP_CODES.UNAUTHORIZED);
+	assert.equal(renew.mock.callCount(), 1);
 });

@@ -23,7 +23,8 @@
  * <http://resources.spinalcom.com/licenses.pdf>.
  */
 Object.defineProperty(exports, "__esModule", { value: true });
-exports.TokenService = void 0;
+exports.TokenService = exports.DEFAULT_ADMIN_TOKEN_TTL_MINUTES = void 0;
+exports.getAdminTokenTtlMinutes = getAdminTokenTtlMinutes;
 const spinal_env_viewer_graph_service_1 = require("spinal-env-viewer-graph-service");
 const constant_1 = require("../constant");
 const spinal_core_connectorjs_type_1 = require("spinal-core-connectorjs_type");
@@ -33,14 +34,26 @@ const globalCache = require("global-cache");
 const cron = require("node-cron");
 const authentification_service_1 = require("./authentification.service");
 const axios_1 = require("axios");
+const crypto_1 = require("crypto");
 const configFile_service_1 = require("./configFile.service");
 const SpinalRedisMiddleware_1 = require("../middlewares/SpinalRedisMiddleware");
 const AuthError_1 = require("../security/AuthError");
+const bosKeys_1 = require("../security/bosKeys");
+const platformClientSecret_1 = require("../security/platformClientSecret");
 const redisInstance = SpinalRedisMiddleware_1.default.getInstance();
+exports.DEFAULT_ADMIN_TOKEN_TTL_MINUTES = 24 * 60;
+const LEGACY_SIGNING_WINDOW_SECONDS = 24 * 60 * 60;
+function getAdminTokenTtlMinutes(value = process.env.ADMIN_TOKEN_TTL_MINUTES) {
+    if (value === undefined || value.trim() === "")
+        return exports.DEFAULT_ADMIN_TOKEN_TTL_MINUTES;
+    const parsed = Number(value);
+    return Number.isSafeInteger(parsed) && parsed > 0 ? parsed : exports.DEFAULT_ADMIN_TOKEN_TTL_MINUTES;
+}
 class TokenService {
     static instance;
     context;
     TOKEN_CACHED_KEYS = "tokenCached";
+    legacySigningKey;
     constructor() { }
     static getInstance() {
         if (!this.instance)
@@ -48,11 +61,12 @@ class TokenService {
         return this.instance;
     }
     async init() {
+        this.getTokenSigningKey();
         this.context = await configFile_service_1.configServiceInstance.getContext(constant_1.TOKEN_LIST_CONTEXT_NAME);
         if (!this.context) {
             this.context = await configFile_service_1.configServiceInstance.addContext(constant_1.TOKEN_LIST_CONTEXT_NAME, constant_1.TOKEN_LIST_CONTEXT_TYPE);
-            this.getOrGenerateTokenKey(); // Ensure the token key is set in the context
         }
+        this._migrateLegacySigningKey(this.context);
         await this._scheduleTokenPurge();
         this._generateTokenCachedKey();
         return this.context;
@@ -78,7 +92,7 @@ class TokenService {
      * @memberof TokenService
      */
     async createToken(userNode, payload, isAdmin = false) {
-        const tokenExpiration = isAdmin ? "7d" : "1h";
+        const tokenExpiration = isAdmin ? `${getAdminTokenTtlMinutes()}m` : "1h";
         const token = this._generateToken(payload, tokenExpiration);
         const tokenDecoded = await this.verifyTokenForAdmin(token);
         payload = Object.assign(payload, { createdToken: tokenDecoded.iat, expieredToken: tokenDecoded.exp, token });
@@ -86,24 +100,30 @@ class TokenService {
         await userNode.addChild(tokenNode, constant_1.TOKEN_RELATION_NAME, constant_1.PTR_LST_TYPE);
         return payload;
     }
-    /**
-     * Get or generate a token key for signing JWT tokens.
-     * If a secret is already set in the context, it will return that.
-     * Otherwise, it generates a new random string and sets it in the context.
-     *
-     * @return {*}  {string} - The token key.
-     * @memberof TokenService
-     */
-    getOrGenerateTokenKey() {
-        if (this.context?.info?.secret)
-            return this.context.info.secret.get();
-        const secret = this._generateString(20);
-        this.context.info.add_attr({ secret });
-        return secret;
+    getTokenSigningKey() {
+        return (0, bosKeys_1.deriveBosKey)("jwt-signing");
+    }
+    _migrateLegacySigningKey(context) {
+        this.legacySigningKey = undefined;
+        const legacyKey = context.info.secret?.get();
+        const encrypted = context.info.encryptedLegacySigningKey?.get();
+        if (encrypted) {
+            const record = JSON.parse((0, platformClientSecret_1.decryptGraphSecret)(encrypted, "legacy-signing-key", constant_1.TOKEN_LIST_CONTEXT_NAME));
+            if (typeof record.key !== "string" || !record.key || !Number.isSafeInteger(record.validUntil)) {
+                throw new Error("Invalid BOS token signing key migration record");
+            }
+            this.legacySigningKey = record;
+        }
+        else if (legacyKey) {
+            this.legacySigningKey = { key: legacyKey, validUntil: Math.floor(Date.now() / 1000) + LEGACY_SIGNING_WINDOW_SECONDS };
+            const wrapped = (0, platformClientSecret_1.encryptGraphSecret)(JSON.stringify(this.legacySigningKey), "legacy-signing-key", constant_1.TOKEN_LIST_CONTEXT_NAME);
+            context.info.mod_attr("encryptedLegacySigningKey", wrapped);
+        }
+        if (context.info.secret)
+            context.info.rem_attr("secret");
     }
     _generateToken(payload, expiresIn = "1h") {
-        const tokenKey = this.getOrGenerateTokenKey();
-        return jwt.sign(payload, tokenKey, { expiresIn });
+        return jwt.sign(payload, this.getTokenSigningKey(), { algorithm: "HS256", expiresIn, jwtid: (0, crypto_1.randomUUID)() });
     }
     /**
      * Generate a token for admin a user.
@@ -183,31 +203,24 @@ class TokenService {
      * @memberof TokenService
      */
     async tokenIsValid(token, deleteIfExpired = false) {
-        let itsForAdmin = false;
+        let tokenData;
         try {
-            /////////////////////////////////////////////////////////////
-            // First try to verify with admin key, if it fails,
-            // it might be a user/app token to verify in auth platform
-            ////////////////////////////////////////////////////////////
-            const ignoreExpiration = true;
-            const tokenData = await this.verifyTokenForAdmin(token, ignoreExpiration);
-            itsForAdmin = true; // If decoded with admin key, it's for admin
-            const tokenExpired = tokenData.exp && tokenData.exp < Math.floor(Date.now() / 1000);
-            if (tokenExpired) {
-                if (deleteIfExpired)
-                    this.deleteToken(token);
-                throw new AuthError_1.AuthError(constant_1.SECURITY_MESSAGES.INVALID_TOKEN);
-            }
-            if (!(await this.getTokenNode(token)))
-                throw new AuthError_1.AuthError(constant_1.SECURITY_MESSAGES.INVALID_TOKEN);
-            redisInstance.set(token, tokenData);
-            return tokenData;
+            tokenData = await this.verifyTokenForAdmin(token, true);
         }
         catch (error) {
-            if (!itsForAdmin)
+            if (error instanceof jwt.JsonWebTokenError)
                 return this.verifyTokenInAuthPlatform(token);
-            throw error; // If it was for admin but failed to decode, rethrow the error
+            throw error;
         }
+        if (tokenData.exp <= Math.floor(Date.now() / 1000)) {
+            if (deleteIfExpired)
+                await this.deleteToken(token);
+            throw new AuthError_1.AuthError(constant_1.SECURITY_MESSAGES.INVALID_TOKEN);
+        }
+        if (!(await this.getTokenNode(token)))
+            throw new AuthError_1.AuthError(constant_1.SECURITY_MESSAGES.INVALID_TOKEN);
+        redisInstance.set(token, tokenData);
+        return tokenData;
     }
     /**
      * Get the profile ID associated with a token.
@@ -257,11 +270,8 @@ class TokenService {
             throw new AuthError_1.AuthError(constant_1.SECURITY_MESSAGES.INVALID_TOKEN);
         }
         // If not in cache, verify with auth platform
-        const bosCredential = await authentification_service_1.AuthentificationService.getInstance().getBosToAdminCredential();
-        if (!bosCredential || !bosCredential.urlAdmin)
-            throw new AuthError_1.AuthError(constant_1.SECURITY_MESSAGES.INVALID_TOKEN);
-        return axios_1.default
-            .post(`${bosCredential.urlAdmin}/tokens/verifyToken`, { tokenParam: token, platformId: bosCredential.idPlateform, actor })
+        return authentification_service_1.AuthentificationService.getInstance()
+            .withPlatformToken((credential) => axios_1.default.post(`${credential.urlAdmin}/tokens/verifyToken`, { tokenParam: token, platformId: credential.idPlateform, actor }, { headers: { Authorization: `Bearer ${credential.tokenBosToAdmin}` } }))
             .then((result) => {
             redisInstance.set(token, result.data);
             return result.data;
@@ -279,41 +289,56 @@ class TokenService {
      * @memberof TokenService
      */
     async verifyTokenForAdmin(token, ignoreExpiration = false) {
-        const tokenKey = this.getOrGenerateTokenKey();
-        return new Promise((resolve, reject) => {
-            jwt.verify(token, tokenKey, { ignoreExpiration }, (err, decoded) => {
-                if (err) {
-                    return reject(err);
-                }
-                decoded = Object.assign(decoded, { token, createdToken: decoded.iat, expieredToken: decoded.exp }); // Add token and timestamps to the decoded data for caching
-                resolve(decoded);
-            });
-        });
-    }
-    async revokeToken(token) {
+        const options = { algorithms: ["HS256"], ignoreExpiration };
+        let decoded;
         try {
-            const tokenIsAdmin = await this.verifyTokenForAdmin(token);
-            const tokenNode = await this.getTokenNode(token);
-            if (tokenNode) {
-                await tokenNode.removeFromGraph();
-                return true;
-            }
-            return false;
+            decoded = jwt.verify(token, this.getTokenSigningKey(), options);
         }
         catch (error) {
-            return this.revokeTokenInAuthPlatform(token);
+            const legacy = this.legacySigningKey;
+            if (!legacy || !(error instanceof jwt.JsonWebTokenError) || error.message !== "invalid signature")
+                throw error;
+            decoded = jwt.verify(token, legacy.key, options);
+            // Keep recognizing legacy signatures after the cutoff so they cannot fall back to Auth's cache.
+            if (typeof decoded === "string" || typeof decoded.exp !== "number")
+                throw new AuthError_1.AuthError(constant_1.SECURITY_MESSAGES.INVALID_TOKEN);
+            decoded.exp = Math.min(decoded.exp, legacy.validUntil);
+            if (!ignoreExpiration && decoded.exp <= Math.floor(Date.now() / 1000)) {
+                throw new jwt.TokenExpiredError("jwt expired", new Date(decoded.exp * 1000));
+            }
         }
+        if (typeof decoded === "string")
+            throw new AuthError_1.AuthError(constant_1.SECURITY_MESSAGES.INVALID_TOKEN);
+        return { ...decoded, token, createdToken: decoded.iat, expieredToken: decoded.exp };
+    }
+    async invalidateTokenCache(token) {
+        globalCache.delete(token);
+        await redisInstance.delete(token);
+    }
+    async revokeToken(token) {
+        await this.invalidateTokenCache(token);
+        try {
+            await this.verifyTokenForAdmin(token, true);
+        }
+        catch (error) {
+            if (error instanceof jwt.JsonWebTokenError)
+                return this.revokeTokenInAuthPlatform(token);
+            throw error;
+        }
+        const tokenNode = await this.getTokenNode(token);
+        if (!tokenNode)
+            return false;
+        await tokenNode.removeFromGraph();
+        return true;
     }
     async revokeTokenInAuthPlatform(token) {
-        const bosCredential = await authentification_service_1.AuthentificationService.getInstance().getBosToAdminCredential();
-        if (!bosCredential || !bosCredential.urlAdmin)
-            throw new AuthError_1.AuthError(constant_1.SECURITY_MESSAGES.INVALID_TOKEN);
-        return axios_1.default
-            .post(`${bosCredential.urlAdmin}/tokens/revokeToken`, { token })
+        return authentification_service_1.AuthentificationService.getInstance()
+            .withPlatformToken((credential) => axios_1.default.post(`${credential.urlAdmin}/tokens/revokeToken`, { token }, { headers: { Authorization: `Bearer ${credential.tokenBosToAdmin}` } }))
             .then((result) => {
             return true;
         })
             .catch((error) => {
+            console.warn("Error revoking token in auth platform:", error?.response?.status, error?.response?.data?.error || error?.message);
             return false;
         });
     }
@@ -340,14 +365,6 @@ class TokenService {
     //////////////////////////////////////////////////
     //                        PRIVATE               //
     //////////////////////////////////////////////////
-    _generateString(length = 10) {
-        const charset = "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789";
-        let text = "";
-        for (var i = 0, n = charset.length; i < length; ++i) {
-            text += charset.charAt(Math.floor(Math.random() * n));
-        }
-        return text;
-    }
     async _getAllTokens() {
         const tokens = await this.context.getChildren(constant_1.TOKEN_RELATION_NAME);
         return tokens.map((el) => el.getName().get());

@@ -35,7 +35,7 @@ function getToken(request) {
         if (token)
             return token;
     }
-    return (0, session_1.getBrowserAuthToken)(request) || request.body?.token || request.query?.token || request.headers["x-access-token"];
+    return (0, session_1.getBrowserAuthToken)(request) || request.body?.token || request.headers["x-access-token"];
 }
 async function profileHasAccessToApi(profile, apiUrl, method) {
     const api = await apis_service_1.APIService.getInstance().getApiRouteByRoute({ route: apiUrl, method });

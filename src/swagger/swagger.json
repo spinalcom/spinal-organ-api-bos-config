@@ -411,6 +411,9 @@
 					},
 					"clientId": {
 						"type": "string"
+					},
+					"hasClientSecret": {
+						"type": "boolean"
 					}
 				},
 				"required": [
@@ -450,15 +453,11 @@
 			},
 			"IAdminCredential": {
 				"properties": {
-					"TokenAdminToPam": {
-						"type": "string"
-					},
 					"idPlatformOfAdmin": {
 						"type": "string"
 					}
 				},
 				"required": [
-					"TokenAdminToPam",
 					"idPlatformOfAdmin"
 				],
 				"type": "object",
@@ -476,6 +475,8 @@
 					409,
 					410,
 					500,
+					502,
+					429,
 					302
 				],
 				"type": "number"
@@ -3100,6 +3101,65 @@
 				}
 			}
 		},
+		"/api/v1/auth_platform_client_secret": {
+			"put": {
+				"operationId": "SavePlatformClientSecret",
+				"responses": {
+					"200": {
+						"description": "Ok",
+						"content": {
+							"application/json": {
+								"schema": {
+									"anyOf": [
+										{
+											"$ref": "#/components/schemas/IBosCredential"
+										},
+										{
+											"properties": {
+												"message": {
+													"type": "string"
+												}
+											},
+											"required": [
+												"message"
+											],
+											"type": "object"
+										}
+									]
+								}
+							}
+						}
+					}
+				},
+				"tags": [
+					"Auth"
+				],
+				"security": [
+					{
+						"bearerAuth": []
+					}
+				],
+				"parameters": [],
+				"requestBody": {
+					"required": true,
+					"content": {
+						"application/json": {
+							"schema": {
+								"properties": {
+									"clientSecret": {
+										"type": "string"
+									}
+								},
+								"required": [
+									"clientSecret"
+								],
+								"type": "object"
+							}
+						}
+					}
+				}
+			}
+		},
 		"/api/v1/update_platform_token": {
 			"post": {
 				"operationId": "UpdateBosTokenInAuthPlatform",
@@ -3298,7 +3358,7 @@
 				],
 				"security": [
 					{
-						"bearerAuth": []
+						"all": []
 					}
 				],
 				"parameters": []
@@ -3351,7 +3411,7 @@
 				],
 				"security": [
 					{
-						"bearerAuth": []
+						"all": []
 					}
 				],
 				"parameters": []

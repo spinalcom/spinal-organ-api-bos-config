@@ -26,15 +26,37 @@ import * as express from "express";
 import { APP_PROFILE_TYPE, SECURITY_MESSAGES, SECURITY_NAME, USER_TYPES } from "../constant";
 import { AppProfileService, AuthentificationService, TokenService, UserProfileService } from "../services";
 import { profileHasAccessToApi, getToken } from "./utils";
-import { AuthError } from "./AuthError";
+import { AuthError, PasswordChangeRequiredError } from "./AuthError";
 import { AdminProfileService } from "../services/adminProfile.service";
 import { searchByName } from "../utils/findNodeBySearchKey";
+
+// routes still usable by an account that must change its password. The "all" routes (like
+// /session and /session/logout) are not checked either: the check only runs when tsoa protects
+// a route (securityName set), not when a route calls expressAuthentication itself.
+const PASSWORD_CHANGE_ALLOWED_ROUTES = ["/api/v1/update_user_password"];
+
+export function isPasswordChangeRequired(tokenInfo: any): boolean {
+	return tokenInfo?.userInfo?.mustChangePassword === true;
+}
+
+function assertPasswordChangeNotRequired(request: express.Request, tokenInfo: any): void {
+	if (!isPasswordChangeRequired(tokenInfo)) return;
+	if (PASSWORD_CHANGE_ALLOWED_ROUTES.includes(request.path.replace(/\/+$/, ""))) return;
+	throw new PasswordChangeRequiredError(SECURITY_MESSAGES.PASSWORD_CHANGE_REQUIRED);
+}
 
 export async function expressAuthentication(request: express.Request, securityName?: string, scopes?: string[]) {
 	if (securityName === SECURITY_NAME.all) return;
 
 	const token = getToken(request);
 	if (!token) throw new AuthError(SECURITY_MESSAGES.INVALID_TOKEN);
+	if (!securityName) return token;
+
+	// an invalid token is left to the route, which answers with its own message
+	const tokenInfo = await TokenService.getInstance()
+		.tokenIsValid(token)
+		.catch(() => null);
+	assertPasswordChangeNotRequired(request, tokenInfo);
 
 	return token;
 }
@@ -89,16 +111,15 @@ export async function checkAndGetTokenInfo(request: express.Request) {
 	return tokenInfo;
 }
 
-export async function checkIfItIsAuthPlateform(request: express.Request): Promise<boolean> {
-	const token = getToken(request);
-	if (!token) return false;
-
-	const authAdmin = await AuthentificationService.getInstance().getAdminCredential();
-	return token === authAdmin.TokenAdminToPam;
+export async function checkIfItIsAuthPlateform(request: express.Request, operation: "sync" | "login-config"): Promise<boolean> {
+	const token = /^AuthPlatform ([A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+)$/i.exec(request.headers.authorization || "")?.[1];
+	if (!token || token.length > 2048) return false;
+	return AuthentificationService.getInstance().verifyAuthPlatformRequest(token, operation);
 }
 
 export async function checkBeforeRedirectToApi(request: express.Request, securityName: string, scopes?: string[]): Promise<any> {
 	const tokenInfo: any = await checkAndGetTokenInfo(request);
+	assertPasswordChangeNotRequired(request, tokenInfo);
 
 	// get profile Node
 	let profileId = tokenInfo.profile.profileId || tokenInfo.profile.userProfileBosConfigId || tokenInfo.profile.appProfileBosConfigId;

@@ -1,9 +1,12 @@
 import { SpinalContext, SpinalNode } from "spinal-env-viewer-graph-service";
 import { IApplicationToken, IUserToken } from "../interfaces";
+export declare const DEFAULT_ADMIN_TOKEN_TTL_MINUTES: number;
+export declare function getAdminTokenTtlMinutes(value?: string): number;
 export declare class TokenService {
     private static instance;
     context: SpinalContext | undefined;
     private TOKEN_CACHED_KEYS;
+    private legacySigningKey?;
     private constructor();
     static getInstance(): TokenService;
     init(): Promise<SpinalContext>;
@@ -24,15 +27,8 @@ export declare class TokenService {
      * @memberof TokenService
      */
     createToken(userNode: SpinalNode, payload: any, isAdmin?: boolean): Promise<any>;
-    /**
-     * Get or generate a token key for signing JWT tokens.
-     * If a secret is already set in the context, it will return that.
-     * Otherwise, it generates a new random string and sets it in the context.
-     *
-     * @return {*}  {string} - The token key.
-     * @memberof TokenService
-     */
-    getOrGenerateTokenKey(): string;
+    private getTokenSigningKey;
+    private _migrateLegacySigningKey;
     private _generateToken;
     /**
      * Generate a token for admin a user.
@@ -104,6 +100,7 @@ export declare class TokenService {
      * @memberof TokenService
      */
     verifyTokenForAdmin(token: string, ignoreExpiration?: boolean): Promise<any>;
+    invalidateTokenCache(token: string): Promise<void>;
     revokeToken(token: string): Promise<boolean>;
     revokeTokenInAuthPlatform(token: string): Promise<boolean>;
     /**
@@ -122,7 +119,6 @@ export declare class TokenService {
      * @memberof TokenService
      */
     isUserToken(tokenInfo: any): boolean;
-    private _generateString;
     private _getAllTokens;
     private _scheduleTokenPurge;
     private _generateTokenCachedKey;

@@ -56,7 +56,86 @@ RUN_STARTUP_TASK="1"                        # or "0" to disable the startup task
 # Optional admin account lockout policy (defaults shown below)
 ADMIN_LOGIN_MAX_ATTEMPTS="5"
 ADMIN_LOGIN_LOCKOUT_MS="900000"             # 15 minutes
+ADMIN_TOKEN_TTL_MINUTES="1440"              # Admin token lifetime in minutes; positive integer, no upper limit
+
 ```
+
+When the local `admin` account is created for the first time, a cryptographically
+random password is written to `.admin-initial-password`. The file is readable
+only by its owner (`0600`), ignored by Git and automatically deleted after the
+administrator changes the password. The password cannot be supplied through
+the environment.
+
+The API only accepts the authentication token from the `Authorization` header, the
+session cookie, the `x-access-token` header or the body; never from the URL query
+string (`?token=`). Websocket clients pass it in `auth.token` (or rely on the cookie).
+An account flagged `mustChangePassword` is answered `403 PASSWORD_CHANGE_REQUIRED`
+everywhere except `/api/v1/session`, `/api/v1/session/logout` and `/api/v1/update_user_password`.
+After a successful password change, the API attempts to replace the current
+session with a new token from the same account. Browser clients receive it only
+in the HttpOnly cookie. If `sessionRenewed` is `false`, the password was changed
+but the user needs to sign in again.
+### BOS signing key and authentication platform client secret
+
+On the first startup of a fresh or legacy graph, if `BOS_TOKEN_SECRET` is
+unset or empty, the BOS API generates a random 32-byte Base64 key and saves
+it in its server-side `.env` (written with mode `0600`). Start only one
+process for this step. For multi-host or read-only deployments, generate the
+key once with `openssl rand -base64 32` and inject it from your deployment's
+secret store. Keep it stable and backed up separately from the graph; all
+BOS API processes serving the same graph need the same root. If a graph
+already uses a root and the key is missing, restore it instead of generating
+another one.
+BOS derives separate keys for local JWT signing and graph encryption. Do not
+share this root with the Auth service or change Auth's JWT key. Rotating the
+BOS root requires migrating encrypted graph data and planning for session
+invalidation.
+
+When upgrading an existing deployment, stop old BOS API processes and start
+one upgraded process per graph before starting additional workers. On startup,
+BOS encrypts the old signing key and removes the plaintext key from the graph.
+Existing local JWTs remain valid only while registered in the graph and until
+their original expiration or 24 hours after migration, whichever comes first.
+Restarts do not extend that window. If the graph has a client secret encrypted
+with `BOS_AUTH_SECRET_KEY`, supply that old key during the upgrade so BOS can
+re-encrypt the existing secret. Remove the old variable after the migration
+has persisted for every affected graph. No platform re-registration is needed.
+
+Enter the Auth client secret when registering the platform. BOS encrypts it
+with AES-256-GCM in the configuration graph and does not return it to the
+browser. Use HTTPS for the BOS portal, BOS API and the registered Auth URL.
+`AUTH_CLIENT_SECRET` is no longer read.
+
+For an older BOS that is already registered but has no saved client secret:
+
+1. In Auth, open the existing platform and verify that its client ID matches
+   the one recorded in BOS. Do not create a new platform.
+2. Select **Rotate client secret**. This invalidates the previous secret and
+   displays the new one once, without changing the platform ID or profile assignments.
+3. In the BOS authentication platform settings, choose **Configure client
+   secret** and enter the new value. BOS verifies it with Auth before saving
+   it. Keep the existing registration; do not use **Register**.
+4. Synchronize with Auth. Use the same BOS action after rotating the secret
+   later; no restart is needed to update the stored client secret.
+
+HTTP loopback recovery is enabled by default for existing registrations on
+`http://localhost`, `http://127.0.0.1` or `http://[::1]`. Auth must be reachable
+on the BOS API process's own loopback interface; `localhost` secret requests
+connect to `127.0.0.1` without redirects or proxies. Set
+`BOS_ALLOW_HTTP_LOOPBACK_AUTH=false` in production and restart the BOS API to
+disable this exception. New registrations still require HTTPS.
+
+BOS renews its platform token just before expiry or when Auth rejects it
+during login, synchronization, verification, or revocation; it retries a
+failed request at most once. Without a stored client secret, BOS can only
+exchange the previous token within Auth's renewal grace period. Rejected user
+or application tokens are not refreshed this way.
+
+Auth sends a fresh 60-second `AuthPlatform` token to BOS for synchronization
+and login configuration. Each token is scoped to the recipient platform and
+one operation. BOS validates the token with its registered Auth service;
+the old permanent `TokenAdminBos` credential is no longer accepted. Update
+both services together. No new secret or platform re-registration is required.
 
 `AUTH_COOKIE_NAME` accepts letters, digits, `_` and `-`. Giving each project a
 different name prevents project sessions from overwriting one another. The API
@@ -77,6 +156,22 @@ After it's launched in pm2 you can change the number of instances via
 pm2 scale <process_name_in_pm2> <number_of_instances>
 # ex: pm2 scale spinal-api-server-8816-8810 3
 ```
+
+### Hub account routes: credentials in the body only
+
+The hub account routes are relayed only in POST, with the credentials in the body (JSON or
+form-urlencoded): `/api/user_id`, `/api/admin_id`, `/api/new_account`, `/api/change_user_password`,
+`/api/delete_account`, `/api/change_user_password_by_admin`, `/api/delete_account_by_admin` and
+`/api/change_account_rights_by_admin`. Body fields: `username`, `password`, `oldPassword`,
+`newPassword`, `userId`, `targetUsername`, `adminId`, `adminPassword`, `rights`.
+
+The former GET routes put the password in the URL (`/get_user_id?u=&p=`, `/get_change_user_password?op=&np=`...),
+where browsers, proxies and logs keep it (security audit 7.7.4.5). They now answer `410 Gone` and
+name the POST route to use. `/get_new_password` is no longer served at all.
+
+`spinal-core-connectorjs` (2.5.x) still calls the GET routes: the hub applications served by this
+API (drive, admin...) cannot log in through it until they use a version that sends POST. During that
+migration only, `HUB_LEGACY_GET_AUTH_ROUTES="true"` relays the GET routes again.
 
 ## Running the api bos config
 

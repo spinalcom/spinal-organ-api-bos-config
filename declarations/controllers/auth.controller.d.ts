@@ -20,6 +20,11 @@ export declare class AuthController extends Controller {
     registerToAdmin(req: express.Request, data: IAdmin): Promise<IBosCredential | {
         message: string;
     }>;
+    savePlatformClientSecret(req: express.Request, data: {
+        clientSecret: string;
+    }): Promise<IBosCredential | {
+        message: string;
+    }>;
     updateBosTokenInAuthPlatform(req: express.Request): Promise<{
         token: string;
         code: number;
@@ -49,6 +54,11 @@ export declare class AuthController extends Controller {
         newPassword: string;
         oldPassword: string;
     }): Promise<any>;
+    /**
+     * Logs the user in again with its new password. A browser gets the new token in the
+     * session cookie only; a non-browser client using a token gets it in the response.
+     */
+    private _openSessionAfterPasswordChange;
     tokenIsValid(data: {
         token: string;
     }): Promise<{
@@ -64,5 +74,13 @@ export declare class AuthController extends Controller {
         message: string;
     }>;
 }
+/**
+ * Status and message sent to the client when a password change fails: the real cause
+ * (wrong old password, lockout, password policy...) instead of a generic "invalid token".
+ */
+export declare function passwordChangeError(error: any): {
+    status: number;
+    message: string;
+};
 declare const _default: AuthController;
 export default _default;

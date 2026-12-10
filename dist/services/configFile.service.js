@@ -28,6 +28,7 @@ const path = require("path");
 const spinal_core_connectorjs_type_1 = require("spinal-core-connectorjs_type");
 const spinal_model_graph_1 = require("spinal-model-graph");
 const constant_1 = require("../constant");
+const bosKeys_1 = require("../security/bosKeys");
 const _1 = require(".");
 const adminApps_1 = require("../defaultApps/adminApps");
 // const { config: { directory_path, fileName } } = require("../../config");
@@ -44,16 +45,23 @@ class ConfigFileService {
         }
         return ConfigFileService.instance;
     }
-    init(connect) {
-        return this.loadOrMakeConfigFile(connect).then((graph) => {
-            this.hubConnect = connect;
-            this.graph = graph;
-            return this._initServices().then(async (result) => {
-                // await DigitalTwinService.getInstance().init(connect);
-                await (0, adminApps_1.createDefaultAdminApps)();
-                return result;
-            });
+    async init(connect, envPath) {
+        const graph = await this.loadOrMakeConfigFile(connect);
+        this.hubConnect = connect;
+        this.graph = graph;
+        await (0, bosKeys_1.provisionBosTokenSecret)(envPath, async () => {
+            const [tokens, credentials] = await Promise.all([
+                graph.getContext(constant_1.TOKEN_LIST_CONTEXT_NAME),
+                graph.getContext(constant_1.BOS_CREDENTIAL_CONTEXT_NAME),
+            ]);
+            const encrypted = credentials?.info.encryptedClientSecret?.get();
+            return (!tokens || !!tokens.info.secret?.get())
+                && !tokens?.info.encryptedLegacySigningKey
+                && (!encrypted || encrypted.startsWith("v1."));
         });
+        const result = await this._initServices();
+        await (0, adminApps_1.createDefaultAdminApps)();
+        return result;
     }
     getContext(contextName) {
         if (!this.graph)

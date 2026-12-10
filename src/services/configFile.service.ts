@@ -25,7 +25,8 @@
 import * as path from "path";
 import { spinalCore } from "spinal-core-connectorjs_type";
 import { SpinalGraph, SpinalContext } from "spinal-model-graph";
-import { CONFIG_DEFAULT_NAME, CONFIG_FILE_MODEl_TYPE, CONFIG_DEFAULT_DIRECTORY_PATH } from "../constant";
+import { BOS_CREDENTIAL_CONTEXT_NAME, CONFIG_DEFAULT_NAME, CONFIG_FILE_MODEl_TYPE, CONFIG_DEFAULT_DIRECTORY_PATH, TOKEN_LIST_CONTEXT_NAME } from "../constant";
+import { provisionBosTokenSecret } from "../security/bosKeys";
 
 import { APIService, AppProfileService, AppService, OrganListService, UserProfileService, DigitalTwinService, TokenService, UserListService, AppListService, LogService, WebsocketLogsService, AuthentificationService, SpinalCodeUniqueService } from ".";
 
@@ -50,16 +51,23 @@ export default class ConfigFileService {
 		return ConfigFileService.instance;
 	}
 
-	public init(connect: spinal.FileSystem): Promise<(SpinalContext | void)[]> {
-		return this.loadOrMakeConfigFile(connect).then((graph: SpinalGraph) => {
-			this.hubConnect = connect;
-			this.graph = graph;
-			return this._initServices().then(async (result) => {
-				// await DigitalTwinService.getInstance().init(connect);
-				await createDefaultAdminApps();
-				return result;
-			});
+	public async init(connect: spinal.FileSystem, envPath: string): Promise<(SpinalContext | void)[]> {
+		const graph = await this.loadOrMakeConfigFile(connect);
+		this.hubConnect = connect;
+		this.graph = graph;
+		await provisionBosTokenSecret(envPath, async () => {
+			const [tokens, credentials] = await Promise.all([
+				graph.getContext(TOKEN_LIST_CONTEXT_NAME),
+				graph.getContext(BOS_CREDENTIAL_CONTEXT_NAME),
+			]);
+			const encrypted = credentials?.info.encryptedClientSecret?.get();
+			return (!tokens || !!tokens.info.secret?.get())
+				&& !tokens?.info.encryptedLegacySigningKey
+				&& (!encrypted || encrypted.startsWith("v1."));
 		});
+		const result = await this._initServices();
+		await createDefaultAdminApps();
+		return result;
 	}
 
 	public getContext(contextName: string): Promise<SpinalContext> {

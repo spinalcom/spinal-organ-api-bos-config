@@ -188,20 +188,13 @@ export const USER_NOT_FOUND = 'User Not Found';
 export const CANNOT_CREATE_INTERNAL_ERROR =
   ERROR_PREFIX + ' Internal error: cannot create process';
 
+// Hub routes relayed by this API. Every credential goes in a POST body: the GET routes that took
+// passwords in the query string (/get_user_id?u=&p=...) are no longer relayed, see hubGetRoutesWithSecrets.
 export const routesToProxy = {
   get: [
     '/sceen',
-    '/get_user_id',
-    '/get_admin_id',
-    '/get_new_account',
     '/get_confirm_new_account',
     '/get_resend_confirmation',
-    '/get_new_password',
-    '/get_change_user_password',
-    '/get_delete_account',
-    '/get_change_user_password_by_admin',
-    '/get_delete_account_by_admin',
-    '/get_change_account_rights_by_admin',
   ],
   post: [
     '/api/user_id',
@@ -213,6 +206,22 @@ export const routesToProxy = {
     '/api/delete_account_by_admin',
     '/api/change_account_rights_by_admin',
   ],
+};
+
+// GET hub routes that carry passwords in their URL (audit 7.7.4.5), with the POST route that replaces
+// each one (body in JSON or form-urlencoded: username, password, oldPassword, newPassword, userId,
+// targetUsername, adminId, adminPassword, rights). /get_new_password has no replacement: the hub no
+// longer serves it. They answer 410 unless HUB_LEGACY_GET_AUTH_ROUTES=true.
+export const hubGetRoutesWithSecrets: { [getRoute: string]: string | null } = {
+  '/get_user_id': '/api/user_id',
+  '/get_admin_id': '/api/admin_id',
+  '/get_new_account': '/api/new_account',
+  '/get_change_user_password': '/api/change_user_password',
+  '/get_delete_account': '/api/delete_account',
+  '/get_change_user_password_by_admin': '/api/change_user_password_by_admin',
+  '/get_delete_account_by_admin': '/api/delete_account_by_admin',
+  '/get_change_account_rights_by_admin': '/api/change_account_rights_by_admin',
+  '/get_new_password': null,
 };
 
 export const BOS_BASE_URI = '/api/v1';
@@ -234,6 +243,8 @@ export enum HTTP_CODES {
   CONFLICT = 409,
   GONE = 410,
   INTERNAL_ERROR = 500,
+  BAD_GATEWAY = 502,
+  TOO_MANY_REQUESTS = 429,
   REDIRECT = 302,
 }
 
@@ -241,6 +252,7 @@ export enum SECURITY_MESSAGES {
   INVALID_TOKEN = 'Invalid or expired token !',
   UNAUTHORIZED = 'Unauthorized',
   NO_PROFILE_FOUND = 'No Profile found for this token',
+  PASSWORD_CHANGE_REQUIRED = 'PASSWORD_CHANGE_REQUIRED',
 }
 
 export enum SECURITY_NAME {

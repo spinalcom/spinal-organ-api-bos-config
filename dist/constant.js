@@ -25,7 +25,7 @@
 Object.defineProperty(exports, "__esModule", { value: true });
 exports.AVAILABLE_APPLICATIONS_CONTEXT_TYPE = exports.TOKEN_LIST_CONTEXT_TYPE = exports.PORTOFOLIO_CONTEXT_TYPE = exports.ADMIN_CREDENTIAL_CONTEXT_TYPE = exports.BOS_CREDENTIAL_CONTEXT_TYPE = exports.AUTHORIZED_BOS_CONTEXT_TYPE = exports.AUTHORIZED_API_CONTEXT_TYPE = exports.AUTHORIZED_PORTOFOLIO_CONTEXT_TYPE = exports.ORGAN_LIST_CONTEXT_TYPE = exports.API_ROUTES_CONTEXT_TYPE = exports.DIGITALTWIN_CONTEXT_TYPE = exports.BUILDING_CONTEXT_TYPE = exports.APP_LIST_CONTEXT_TYPE = exports.ROLES_CONTEXT_TYPE = exports.USER_LIST_CONTEXT_TYPE = exports.APP_PROFILE_CONTEXT_TYPE = exports.USER_PROFILE_CONTEXT_TYPE = exports.CODE_USED_LIST_CONTEXT_NAME = exports.WEBSOCKET_LOG_CONTEXT_NAME = exports.LOG_CONTEXT_NAME = exports.ADMIN_PROFILE_NAME = exports.PORTOFOLIO_API_GROUP_NAME = exports.BUILDING_API_GROUP_NAME = exports.TOKEN_LIST_CONTEXT_NAME = exports.BUILDING_APPS_GROUP_NAME = exports.PORTOFOLIO_APPS_GROUP_NAME = exports.ADMIN_APPS_GROUP_NAME = exports.PORTOFOLIO_CONTEXT_NAME = exports.ADMIN_CREDENTIAL_CONTEXT_NAME = exports.BOS_CREDENTIAL_CONTEXT_NAME = exports.AUTHORIZED_BOS_CONTEXT_NAME = exports.AUTHORIZED_API_CONTEXT_NAME = exports.AUTHORIZED_PORTOFOLIO_CONTEXT_NAME = exports.ORGAN_LIST_CONTEXT_NAME = exports.API_ROUTES_CONTEXT_NAME = exports.DIGITALTWIN_CONTEXT_NAME = exports.BUILDING_CONTEXT_NAME = exports.APP_LIST_CONTEXT_NAME = exports.ROLES_CONTEXT_NAME = exports.USER_LIST_CONTEXT_NAME = exports.APP_PROFILE_CONTEXT_NAME = exports.USER_PROFILE_CONTEXT_NAME = exports.AVAILABLE_APPLICATIONS_CONTEXT_NAME = exports.USER_TYPES = exports.CONTEXT_TO_ADMIN_USER_RELATION = exports.ADMIN_USER_TYPE = exports.ADMIN_USERNAME = exports.CONFIG_DEFAULT_DIRECTORY_PATH = exports.CONFIG_DEFAULT_NAME = exports.CONFIG_FILE_MODEl_TYPE = void 0;
 exports.PROFILE_TO_AUTHORIZED_APP = exports.PROFILE_TO_AUTHORIZED_SUB_APP = exports.REF_TYPE = exports.LST_PTR_TYPE = exports.PTR_LST_TYPE = exports.CONTEXT_TO_CODE_RELATION_NAME = exports.USER_TO_FAVORITE_APP_RELATION = exports.PROFILE_TO_AUTHORIZED_DIGITAL_TWIN_RELATION_NAME = exports.PROFILE_TO_AUTHORIZED_BOS_RELATION = exports.PROFILE_TO_AUTHORIZED_PORTOFOLIO_RELATION = exports.SUB_APP_RELATION_NAME = exports.BUILDING_RELATION_NAME = exports.APP_RELATION_NAME = exports.TOKEN_RELATION_NAME = exports.CONTEXT_TO_AUTHORIZED_APIS_RELATION_NAME = exports.CONTEXT_TO_PORTOFOLIO_RELATION_NAME = exports.API_RELATION_NAME = exports.CONTEXT_TO_API_ROUTE_GROUP_RELATION_NAME = exports.CONTEXT_TO_DIGITALTWIN_RELATION_NAME = exports.CONTEXT_TO_APP_RELATION_NAME = exports.CONTEXT_TO_USER_RELATION_NAME = exports.CONTEXT_TO_ROLE_RELATION_NAME = exports.CONTEXT_TO_APP_PROFILE_RELATION_NAME = exports.CONTEXT_TO_USER_PROFILE_RELATION_NAME = exports.CONTEXT_TO_APPS_GROUP = exports.ADMIN_PROFILE_TYPE = exports.PORTOFOLIO_API_GROUP_TYPE = exports.BUILDING_API_GROUP_TYPE = exports.TOKEN_TYPE = exports.BUILDING_SUB_APP_TYPE = exports.BUILDING_APP_TYPE = exports.PORTOFOLIO_APP_TYPE = exports.ADMIN_APP_TYPE = exports.BUILDING_APPS_GROUP_TYPE = exports.PORTOFOLIO_APPS_GROUP_TYPE = exports.ADMIN_APPS_GROUP_TYPE = exports.PORTOFOLIO_TYPE = exports.API_ROUTE_GROUP_TYPE = exports.API_ROUTE_TYPE = exports.DIGITALTWIN_TYPE = exports.BUILDING_TYPE = exports.APP_TYPE = exports.APP_GROUP_TYPE = exports.APP_CATEGORY_TYPE = exports.APP_PROFILE_TYPE = exports.USER_PROFILE_TYPE = exports.ROLE_TYPE = exports.CODE_USED_LIST_CONTEXT_TYPE = exports.WEBSOCKET_LOG_CONTEXT_TYPE = exports.LOG_CONTEXT_TYPE = void 0;
-exports.EXCLUDES_TYPES = exports.SECURITY_NAME = exports.SECURITY_MESSAGES = exports.HTTP_CODES = exports.BOS_CONFIG_BASE_URI = exports.BOS_BASE_URI = exports.routesToProxy = exports.CANNOT_CREATE_INTERNAL_ERROR = exports.USER_NOT_FOUND = exports.USER_BASE_EMPTY = exports.ROLE_METHODS = exports.DEFAULT_ROLES = exports.PROFILE_TO_AUTHORIZED_API = exports.PROFILE_TO_AUTHORIZED_ADMIN_APP = void 0;
+exports.EXCLUDES_TYPES = exports.SECURITY_NAME = exports.SECURITY_MESSAGES = exports.HTTP_CODES = exports.BOS_CONFIG_BASE_URI = exports.BOS_BASE_URI = exports.hubGetRoutesWithSecrets = exports.routesToProxy = exports.CANNOT_CREATE_INTERNAL_ERROR = exports.USER_NOT_FOUND = exports.USER_BASE_EMPTY = exports.ROLE_METHODS = exports.DEFAULT_ROLES = exports.PROFILE_TO_AUTHORIZED_API = exports.PROFILE_TO_AUTHORIZED_ADMIN_APP = void 0;
 const spinal_model_timeseries_1 = require("spinal-model-timeseries");
 const constants_1 = require("spinal-env-viewer-plugin-documentation-service/dist/Models/constants");
 const spinal_env_viewer_graph_service_1 = require("spinal-env-viewer-graph-service");
@@ -162,20 +162,13 @@ const ERROR_PREFIX = 'BOS Admin Service App Error: ';
 exports.USER_BASE_EMPTY = 'User Base Empty';
 exports.USER_NOT_FOUND = 'User Not Found';
 exports.CANNOT_CREATE_INTERNAL_ERROR = ERROR_PREFIX + ' Internal error: cannot create process';
+// Hub routes relayed by this API. Every credential goes in a POST body: the GET routes that took
+// passwords in the query string (/get_user_id?u=&p=...) are no longer relayed, see hubGetRoutesWithSecrets.
 exports.routesToProxy = {
     get: [
         '/sceen',
-        '/get_user_id',
-        '/get_admin_id',
-        '/get_new_account',
         '/get_confirm_new_account',
         '/get_resend_confirmation',
-        '/get_new_password',
-        '/get_change_user_password',
-        '/get_delete_account',
-        '/get_change_user_password_by_admin',
-        '/get_delete_account_by_admin',
-        '/get_change_account_rights_by_admin',
     ],
     post: [
         '/api/user_id',
@@ -187,6 +180,21 @@ exports.routesToProxy = {
         '/api/delete_account_by_admin',
         '/api/change_account_rights_by_admin',
     ],
+};
+// GET hub routes that carry passwords in their URL (audit 7.7.4.5), with the POST route that replaces
+// each one (body in JSON or form-urlencoded: username, password, oldPassword, newPassword, userId,
+// targetUsername, adminId, adminPassword, rights). /get_new_password has no replacement: the hub no
+// longer serves it. They answer 410 unless HUB_LEGACY_GET_AUTH_ROUTES=true.
+exports.hubGetRoutesWithSecrets = {
+    '/get_user_id': '/api/user_id',
+    '/get_admin_id': '/api/admin_id',
+    '/get_new_account': '/api/new_account',
+    '/get_change_user_password': '/api/change_user_password',
+    '/get_delete_account': '/api/delete_account',
+    '/get_change_user_password_by_admin': '/api/change_user_password_by_admin',
+    '/get_delete_account_by_admin': '/api/delete_account_by_admin',
+    '/get_change_account_rights_by_admin': '/api/change_account_rights_by_admin',
+    '/get_new_password': null,
 };
 exports.BOS_BASE_URI = '/api/v1';
 exports.BOS_CONFIG_BASE_URI = '/api/v1';
@@ -205,6 +213,8 @@ var HTTP_CODES;
     HTTP_CODES[HTTP_CODES["CONFLICT"] = 409] = "CONFLICT";
     HTTP_CODES[HTTP_CODES["GONE"] = 410] = "GONE";
     HTTP_CODES[HTTP_CODES["INTERNAL_ERROR"] = 500] = "INTERNAL_ERROR";
+    HTTP_CODES[HTTP_CODES["BAD_GATEWAY"] = 502] = "BAD_GATEWAY";
+    HTTP_CODES[HTTP_CODES["TOO_MANY_REQUESTS"] = 429] = "TOO_MANY_REQUESTS";
     HTTP_CODES[HTTP_CODES["REDIRECT"] = 302] = "REDIRECT";
 })(HTTP_CODES || (exports.HTTP_CODES = HTTP_CODES = {}));
 var SECURITY_MESSAGES;
@@ -212,6 +222,7 @@ var SECURITY_MESSAGES;
     SECURITY_MESSAGES["INVALID_TOKEN"] = "Invalid or expired token !";
     SECURITY_MESSAGES["UNAUTHORIZED"] = "Unauthorized";
     SECURITY_MESSAGES["NO_PROFILE_FOUND"] = "No Profile found for this token";
+    SECURITY_MESSAGES["PASSWORD_CHANGE_REQUIRED"] = "PASSWORD_CHANGE_REQUIRED";
 })(SECURITY_MESSAGES || (exports.SECURITY_MESSAGES = SECURITY_MESSAGES = {}));
 var SECURITY_NAME;
 (function (SECURITY_NAME) {

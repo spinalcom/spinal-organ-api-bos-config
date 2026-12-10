@@ -50,10 +50,10 @@ export interface IBosCredential {
   idPlateform?: string;
   urlAdmin?: string;
   clientId?: string;
+  hasClientSecret?: boolean;
 }
 
 export interface IAdminCredential {
-    TokenAdminToPam: string;
     idPlatformOfAdmin: string;
 }
 
