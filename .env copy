@@ -21,15 +21,9 @@ CONFIG_DIRECTORY_PATH="/__users__/admin/" # default /__users__/admin/
 CONFIG_FILE_NAME="BOSConfig"          # default BOSConfig
 ORGAN_NAME="BOS_CONFIG"               # organ name for the monitoring platform
 
-# Auth, session cookie, CORS
-AUTH_COOKIE_NAME="token_myproject"    # [A-Za-z0-9_-], unique per project, same as on SpinalWall | default token
-AUTH_COOKIE_DOMAIN="spinalcom.com"    # cookie domain | default host of the organ
-AUTH_COOKIE_SECURE="true"             # true = force Secure (auto in https / SameSite none) | default false
-AUTH_COOKIE_SAME_SITE="lax"           # lax | strict | none | default lax
-CORS_ALLOWED_ORIGINS="http://localhost:1234,https://wall.example.com" # comma-separated SpinalWall/UI origins | default none
+# Auth
+VUE_CLIENT_URI=""                     # portal that receives the token from the auth platform (e.g. spinal-apps-portail-bos)
 PAM_CLIENT_ID=""                      # PAM client id | default the one registered in the hub
-ADMIN_LOGIN_MAX_ATTEMPTS=5            # failed admin logins before lockout | default 5
-ADMIN_LOGIN_LOCKOUT_MS=900000         # admin lockout duration in ms | default 15 min
 
 # Misc
 WEBSOCKET_ALERT_TIME="60000"          # ms without websocket log before an alert | default 60000
