@@ -27,7 +27,6 @@ exports.getToken = getToken;
 exports.profileHasAccessToApi = profileHasAccessToApi;
 const appProfile_service_1 = require("../services/appProfile.service");
 const apis_service_1 = require("../services/apis.service");
-const session_1 = require("./session");
 function getToken(request) {
     const header = request.headers.authorization || request.headers.Authorization;
     if (header) {
@@ -35,7 +34,7 @@ function getToken(request) {
         if (token)
             return token;
     }
-    return (0, session_1.getBrowserAuthToken)(request) || request.body?.token || request.query?.token || request.headers["x-access-token"];
+    return request.body?.token || request.query?.token || request.headers["x-access-token"];
 }
 async function profileHasAccessToApi(profile, apiUrl, method) {
     const api = await apis_service_1.APIService.getInstance().getApiRouteByRoute({ route: apiUrl, method });

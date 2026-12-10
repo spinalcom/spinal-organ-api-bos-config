@@ -26,7 +26,6 @@ import * as express from "express";
 import { SpinalNode } from "spinal-env-viewer-graph-service";
 import { AppProfileService } from "../services/appProfile.service";
 import { APIService } from "../services/apis.service";
-import { getBrowserAuthToken } from "./session";
 
 export function getToken(request: express.Request): string {
 	const header = request.headers.authorization || request.headers.Authorization;
@@ -35,7 +34,7 @@ export function getToken(request: express.Request): string {
 		if (token) return token;
 	}
 
-	return getBrowserAuthToken(request) || request.body?.token || request.query?.token || request.headers["x-access-token"];
+	return request.body?.token || request.query?.token || request.headers["x-access-token"];
 }
 
 export async function profileHasAccessToApi(profile: SpinalNode, apiUrl: string, method: string): Promise<SpinalNode | undefined> {

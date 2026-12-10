@@ -1,16 +1,14 @@
 import * as express from "express";
-import { AuthentificationService, UserListService } from "../../services";
+import { AuthentificationService, TokenService, UserListService } from "../../services";
 import { HTTP_CODES } from "../../constant";
-import { isAllowedBrowserOrigin, setSessionCookie } from "../../security/session";
-import { decryptCallbackPayload } from "../../security/callbackPayload";
+import * as globalCache from "global-cache";
+import { v4 as uuidv4 } from "uuid";
+import appProfileController from "../../controllers/appProfile.controller";
+import SpinalRedisMiddleware from "../../middlewares/SpinalRedisMiddleware";
 
 export async function useLoginProxy(app: express.Application) {
 	app.get("/login", async (req: express.Request, res: express.Response, next: express.NextFunction) => {
 		try {
-			const clientUrl = typeof req.query.clientUrl === "string" ? req.query.clientUrl.trim().replace(/\/$/, "") : "";
-			if (!clientUrl || !isAllowedBrowserOrigin(clientUrl)) {
-				return res.status(HTTP_CODES.BAD_REQUEST).send({ status: HTTP_CODES.BAD_REQUEST, message: "Invalid or unauthorized client URL" });
-			}
 			const authPlatformInfo = await AuthentificationService.getInstance().getBosToAdminCredential();
 
 			if (authPlatformInfo) {
@@ -22,50 +20,101 @@ export async function useLoginProxy(app: express.Application) {
 				}
 
 				let endpoint = server_url.endsWith("/") ? `login/${client_id}` : `/login/${client_id}`;
-				endpoint += `?clientUrl=${encodeURIComponent(clientUrl)}`;
 
 				return res.status(HTTP_CODES.REDIRECT).redirect(server_url + endpoint);
 			}
 
-			// No auth client registered: redirect to the admin page with a specific error
-			const adminQuery = new URLSearchParams({
-				error: "NO_AUTH_CLIENT_REGISTERED",
-				message: "No authentication client is registered on this server. Use /admin to connect as admin.",
-			});
-			return res.status(HTTP_CODES.REDIRECT).redirect(`${clientUrl}/admin?${adminQuery.toString()}`);
+			/*
+			 * If no auth server is found, redirect to the admin connect page
+			 * Comment this part if you don't want to redirect to the admin page
+			 */
+			let client_uri = process.env.VUE_CLIENT_URI;
+			let endpoint = client_uri!.endsWith("/") ? "admin" : "/admin";
+			return res.status(HTTP_CODES.REDIRECT).redirect(client_uri + endpoint);
+
+			/*
+			 * Discomment this part if you comment the above part
+			 * This will return a bad request if no auth server is found
+			 */
+			// res.status(HTTP_CODES.BAD_REQUEST).send({ status: HTTP_CODES.BAD_REQUEST, message: "No Authentification server url found, use /admin endpoint to connect as admin" });
 		} catch (error: Error | any) {
 			console.error(error.message);
 			res.status(HTTP_CODES.INTERNAL_ERROR).send({ status: HTTP_CODES.INTERNAL_ERROR, message: error.message });
 		}
 	});
 
-	app.post(["/callback", "/api/v1/callback"], async (req: express.Request, res: express.Response, next: express.NextFunction) => {
+	app.post("/callback", async (req: express.Request, res: express.Response, next: express.NextFunction) => {
 		try {
-			const authPlatformInfo = await AuthentificationService.getInstance().getBosToAdminCredential();
-			const clientId = process.env.PAM_CLIENT_ID?.trim() || authPlatformInfo?.clientId;
-			if (!clientId) return res.status(HTTP_CODES.BAD_REQUEST).send({ status: HTTP_CODES.BAD_REQUEST, message: "Invalid auth server details" });
-
-			const data = decryptCallbackPayload(req.body.data, clientId);
+			const data = typeof req.body.data === "string" ? JSON.parse(req.body.data) : req.body.data;
 			const formatData = await UserListService.getInstance().getUserDataFormatted(data, null, true);
 
+			const profileId = formatData.profile.userProfileBosConfigId || data.profile.profileId;
 			const token = formatData.token;
-			const vue_client_uri = data.vueClientUrl;
-			if (typeof vue_client_uri !== "string" || !isAllowedBrowserOrigin(vue_client_uri)) {
-				return res.status(HTTP_CODES.BAD_REQUEST).send({ status: HTTP_CODES.BAD_REQUEST, message: "Invalid Vue client URL" });
-			}
-			setSessionCookie(req, res, token, formatData.expieredToken);
+			const user = Buffer.from(JSON.stringify(formatData.userInfo)).toString("base64");
 
-			let endpoint = vue_client_uri.endsWith("/") ? "login" : "/login";
-			return res.redirect(vue_client_uri + endpoint);
+			const vue_client_uri = process.env.VUE_CLIENT_URI;
+
+			/**
+			 * Sending cookies doesn't work when the client and server are on different origins.
+			 * I implemented this temporary method.
+			 */
+			const cookiesId = uuidv4();
+			const dataToCache = { uri: vue_client_uri, profileId, token, user };
+
+			const redisCache = SpinalRedisMiddleware.getInstance();
+
+			// Store the data in Redis with an expiration time of 30 seconds
+			if (redisCache.isEnabled()) {
+				redisCache.set(cookiesId, dataToCache, { expiration: { type: "EX", value: 30 } }); //store data for 30seconds
+			} else {
+				TokenService.getInstance().addTokenToCache(cookiesId, dataToCache);
+			}
+
+			let endpoint = vue_client_uri!.endsWith("/") ? "login" : "/login";
+
+			return res.redirect(`${vue_client_uri + endpoint}?ref=${cookiesId}`);
+
+			/**
+			 * found a way to send cookies with a redirect, but it doesn't work in all browsers
+			 */
+			// const options: express.CookieOptions = {
+			//     httpOnly: true,
+			//     secure: false,
+			//     sameSite: 'none',
+			// }
+
+			// res.cookie("profileId", profileId, options);
+			// res.cookie("token", token, options);
+			// res.cookie("user", user, options);
+
+			// console.log(res.getHeaders());
+
+			// return res.redirect(`${vue_client_uri}?ref=${cookiesId}`);
 		} catch (error: Error | any) {
 			console.error(error.message);
-			const invalidPayload = error?.message === "INVALID_CALLBACK_PAYLOAD";
-			const status = invalidPayload ? HTTP_CODES.BAD_REQUEST : HTTP_CODES.INTERNAL_ERROR;
-			res.status(status).send({ status, message: invalidPayload ? "Invalid callback payload" : error.message });
+			res.status(HTTP_CODES.INTERNAL_ERROR).send({ status: HTTP_CODES.INTERNAL_ERROR, message: error.message });
 		}
 	});
 
 	app.get("/getTokenByRef/:ref", async (req: express.Request, res: express.Response, next: express.NextFunction) => {
-		return res.status(HTTP_CODES.GONE).send({ status: HTTP_CODES.GONE, message: "Token references are no longer supported" });
+		const cookiesId = req.params.ref;
+
+		if (!cookiesId) return res.status(HTTP_CODES.BAD_REQUEST).send({ status: HTTP_CODES.BAD_REQUEST, message: "No id provided" });
+
+		let dataFromRedis = await SpinalRedisMiddleware.getInstance().get(cookiesId);
+
+		if (dataFromRedis) {
+			await SpinalRedisMiddleware.getInstance().delete(cookiesId);
+
+			return res.status(HTTP_CODES.OK).send(dataFromRedis);
+		}
+
+		const dataFromGraph = TokenService.getInstance().getTokenFromCache(cookiesId); // Retrieve the data from the cache using the cookiesId
+
+		if (!dataFromGraph) return res.status(HTTP_CODES.NOT_FOUND).send({ status: HTTP_CODES.NOT_FOUND, message: "No found" });
+
+		await TokenService.getInstance().deleteTokenFromCache(cookiesId);
+
+		return res.status(HTTP_CODES.OK).send(dataFromGraph);
 	});
 }

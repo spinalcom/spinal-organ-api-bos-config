@@ -29,7 +29,7 @@ import type { AnySpinalRelation } from "spinal-model-graph";
 import { IConfig, ISpinalAPIMiddleware } from "spinal-organ-api-server";
 import { EXCLUDES_TYPES, HTTP_CODES } from "../constant";
 import { AppProfileService, AppService, DigitalTwinService, UserProfileService } from "../services";
-import { parseDuration } from "../utils/parseTime";
+import { parseTimeOfDay, parseDuration } from "../utils/parseTime";
 import { Request, Response, NextFunction } from "express";
 import { authenticateMiddleware } from "./expressMiddleware";
 
@@ -53,6 +53,8 @@ export default class SpinalAPIMiddleware implements ISpinalAPIMiddleware {
 			path: process.env.CONFIG_DIRECTORY_PATH,
 		},
 		preload: {
+			workHoursStart: parseTimeOfDay(process.env.WORK_HOURS_START, 8 * 60),
+			workHoursEnd: parseTimeOfDay(process.env.WORK_HOURS_END, 19 * 60),
 			idleDelay: parseDuration(process.env.PRELOAD_IDLE_DELAY, 2000),
 			batchSize: parseDuration(process.env.PRELOAD_BATCH_SIZE, 20) || 20,
 			batchDelay: parseDuration(process.env.PRELOAD_BATCH_DELAY, 50),

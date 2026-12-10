@@ -27,7 +27,6 @@ const SpinalAPIMiddleware_1 = require("./SpinalAPIMiddleware");
 const spinal_env_viewer_graph_service_1 = require("spinal-env-viewer-graph-service");
 const constant_1 = require("../constant");
 const services_1 = require("../services");
-const session_1 = require("../security/session");
 class SpinalIOMiddleware {
     config = {
         spinalConnector: {
@@ -60,9 +59,6 @@ class SpinalIOMiddleware {
         io.use(async (socket, next) => {
             let err;
             try {
-                const origin = typeof socket.handshake.headers.origin === "string" ? socket.handshake.headers.origin : undefined;
-                if (origin && !(0, session_1.isAllowedBrowserOrigin)(origin))
-                    throw new Error("Untrusted websocket origin");
                 await this._getTokenInfo(socket);
             }
             catch (error) {
@@ -127,7 +123,7 @@ class SpinalIOMiddleware {
     }
     async _getTokenInfo(socket) {
         const { header, auth, query } = socket.handshake;
-        const token = (0, session_1.readCookie)({ headers: socket.handshake.headers }, session_1.AUTH_COOKIE_NAME) || auth?.token || header?.token || query?.token;
+        const token = auth?.token || header?.token || query?.token;
         if (!token)
             throw new Error(constant_1.SECURITY_MESSAGES.INVALID_TOKEN);
         const tokenInfo = await services_1.TokenService.getInstance().tokenIsValid(token);

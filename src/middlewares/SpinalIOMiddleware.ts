@@ -26,11 +26,9 @@ import { FileSystem } from "spinal-core-connectorjs";
 import { ISpinalIOMiddleware, IConfig } from "spinal-organ-api-pubsub";
 import SpinalAPIMiddleware from "./SpinalAPIMiddleware";
 import { Socket, Server } from "socket.io";
-import * as express from "express";
 import { SpinalContext, SpinalGraph, SpinalNode, SpinalGraphService } from "spinal-env-viewer-graph-service";
 import { SECURITY_MESSAGES } from "../constant";
 import { TokenService, WebsocketLogsService } from "../services";
-import { AUTH_COOKIE_NAME, isAllowedBrowserOrigin, readCookie } from "../security/session";
 
 export default class SpinalIOMiddleware implements ISpinalIOMiddleware {
 	config: IConfig = {
@@ -71,8 +69,6 @@ export default class SpinalIOMiddleware implements ISpinalIOMiddleware {
 			let err;
 
 			try {
-				const origin = typeof socket.handshake.headers.origin === "string" ? socket.handshake.headers.origin : undefined;
-				if (origin && !isAllowedBrowserOrigin(origin)) throw new Error("Untrusted websocket origin");
 				await this._getTokenInfo(socket);
 			} catch (error) {
 				err = error;
@@ -147,7 +143,7 @@ export default class SpinalIOMiddleware implements ISpinalIOMiddleware {
 
 	private async _getTokenInfo(socket: Socket) {
 		const { header, auth, query } = <any>socket.handshake;
-		const token = readCookie({ headers: socket.handshake.headers } as express.Request, AUTH_COOKIE_NAME) || auth?.token || header?.token || query?.token;
+		const token = auth?.token || header?.token || query?.token;
 		if (!token) throw new Error(SECURITY_MESSAGES.INVALID_TOKEN);
 
 		const tokenInfo: any = await TokenService.getInstance().tokenIsValid(token);

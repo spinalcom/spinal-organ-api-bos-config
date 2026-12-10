@@ -28,9 +28,8 @@ import { HTTP_CODES, SECURITY_MESSAGES, SECURITY_NAME } from "../constant";
 import { Body, Route, Tags, Controller, Post, Get, Put, Delete, Security, Request } from "tsoa";
 import { IAdmin, IAdminCredential, IAppCredential, IApplicationToken, IOAuth2Credential, IBosCredential, IUserCredential, IUserToken } from "../interfaces";
 import { AuthError } from "../security/AuthError";
-import { checkAndGetTokenInfo, checkIfItIsAdmin, checkIfItIsAuthPlateform, isAdminOrHasAccessToAdminApp } from "../security/authentication";
+import { checkIfItIsAdmin, checkIfItIsAuthPlateform, isAdminOrHasAccessToAdminApp } from "../security/authentication";
 import { getToken } from "../security/utils";
-import { AUTH_COOKIE_NAME, clearSessionCookie, isAllowedBrowserOrigin, setSessionCookie } from "../security/session";
 import SpinalRedisMiddleware from "../middlewares/SpinalRedisMiddleware";
 import * as ADMIN_APPS from "../defaultApps/adminApps.json";
 
@@ -46,59 +45,10 @@ export class AuthController extends Controller {
 	}
 
 	@Security(SECURITY_NAME.all)
-	@Post("/session/login")
-	public async createSession(@Request() req: express.Request, @Body() credential: IUserCredential): Promise<any> {
-		try {
-			const { code, data }: any = await serviceInstance.authenticate(credential);
-			if (code !== HTTP_CODES.OK || typeof data === "string" || !data?.token) {
-				this.setStatus(HTTP_CODES.UNAUTHORIZED);
-				return { code: HTTP_CODES.UNAUTHORIZED, message: "Invalid credentials" };
-			}
-
-			redisServiceInstance.set(data.token, data);
-			setSessionCookie(req, req.res!, data.token, data.expieredToken);
-			this.setStatus(HTTP_CODES.OK);
-			return { code: HTTP_CODES.OK, userInfo: data.userInfo };
-		} catch (_error: any) {
-			this.setStatus(HTTP_CODES.UNAUTHORIZED);
-			return { code: HTTP_CODES.UNAUTHORIZED, message: "Invalid credentials" };
-		}
-	}
-
-	@Security(SECURITY_NAME.all)
-	@Get("/session")
-	public async getSession(@Request() req: express.Request): Promise<any> {
-		try {
-			const tokenInfo: any = await checkAndGetTokenInfo(req);
-			setSessionCookie(req, req.res!, getToken(req), tokenInfo.expieredToken);
-			this.setStatus(HTTP_CODES.OK);
-			return { code: HTTP_CODES.OK, data: { userInfo: tokenInfo.userInfo } };
-		} catch (_error) {
-			clearSessionCookie(req, req.res!);
-			this.setStatus(HTTP_CODES.UNAUTHORIZED);
-			return { code: HTTP_CODES.UNAUTHORIZED, message: SECURITY_MESSAGES.INVALID_TOKEN };
-		}
-	}
-
-	@Security(SECURITY_NAME.all)
-	@Post("/session/logout")
-	public async closeSession(@Request() req: express.Request): Promise<{ message: string }> {
-		const token = getToken(req);
-		const deleted = token ? await tokenService.revokeToken(token) : false;
-		clearSessionCookie(req, req.res!);
-		this.setStatus(deleted ? HTTP_CODES.OK : HTTP_CODES.UNAUTHORIZED);
-		return { message: deleted ? "Session closed" : SECURITY_MESSAGES.INVALID_TOKEN };
-	}
-
-	@Security(SECURITY_NAME.all)
 	@Post("/auth")
-	public async authenticate(@Request() req: express.Request, @Body() credential: IUserCredential | IAppCredential | IOAuth2Credential): Promise<string | IApplicationToken | IUserToken | { message: string }> {
+	public async authenticate(@Body() credential: IUserCredential | IAppCredential | IOAuth2Credential): Promise<string | IApplicationToken | IUserToken | { message: string }> {
 		// public async authenticate(@Body() credential: IUserCredential): Promise<string | IUserToken | { message: string }> {
 		try {
-			if (req.headers.origin) {
-				this.setStatus(HTTP_CODES.FORBIDDEN);
-				return { message: "Browser clients must use /api/v1/session/login" };
-			}
 			const { code, data } = await serviceInstance.authenticate(credential);
 			this.setStatus(code);
 			const token = typeof data === "string" ? null : data.token;
@@ -113,12 +63,8 @@ export class AuthController extends Controller {
 	}
 
 	@Post("/consume/code")
-	public async consumeCodeUnique(@Request() req: express.Request, @Body() data: { code: string }): Promise<string | IApplicationToken | IUserToken | { message: string }> {
+	public async consumeCodeUnique(@Body() data: { code: string }): Promise<string | IApplicationToken | IUserToken | { message: string }> {
 		try {
-			if (req.headers.origin) {
-				this.setStatus(HTTP_CODES.FORBIDDEN);
-				return { message: "Token responses are not available to browser clients" };
-			}
 			const resp = await serviceInstance.consumeCodeUnique(data.code);
 			this.setStatus(HTTP_CODES.OK);
 
@@ -239,21 +185,6 @@ export class AuthController extends Controller {
 			return { message: "updated" };
 		} catch (error: Error | any) {
 			this.setStatus(error.code || HTTP_CODES.INTERNAL_ERROR);
-			return { message: error.message };
-		}
-	}
-
-	@Security(SECURITY_NAME.bearerAuth)
-	@Get("/get_bos_cookie_name")
-	public async getAuthCookieName(@Request() req: express.Request): Promise<{ name: string; clientUrl: string } | { message: string }> {
-		try {
-			if (!AUTH_COOKIE_NAME) throw new Error("Auth cookie name is not defined");
-			const clientUrl = typeof req.query.clientUrl === "string" ? req.query.clientUrl.trim().replace(/\/$/, "") : "";
-			if (!clientUrl || !isAllowedBrowserOrigin(clientUrl)) throw new Error("Invalid or unauthorized client URL");
-			this.setStatus(HTTP_CODES.OK);
-			return { name: AUTH_COOKIE_NAME, clientUrl };
-		} catch (error: Error | any) {
-			this.setStatus(HTTP_CODES.BAD_REQUEST);
 			return { message: error.message };
 		}
 	}

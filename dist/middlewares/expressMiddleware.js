@@ -48,7 +48,6 @@ const docsAuth_1 = require("../security/docsAuth");
 const services_1 = require("../services");
 const adminProfile_service_1 = require("../services/adminProfile.service");
 const SpinalRedisMiddleware_1 = require("./SpinalRedisMiddleware");
-const session_1 = require("../security/session");
 const adminRoutes = Object.keys(swaggerJSON.paths);
 const swaggerOption = {
     swaggerOptions: {
@@ -199,25 +198,7 @@ function injectAdminRoutesIntoApiDocs(routeKeys = ["/api/v1/auth"]) {
     target.tags = [...Array.from(injectedTags, (name) => existingTags.find((tag) => tag.name === name) ?? source.tags?.find((tag) => tag.name === name) ?? { name }), ...existingTags.filter((tag) => !injectedTags.has(tag.name))];
 }
 function useApiMiddleWare(app) {
-    const allowedOrigins = (0, session_1.allowedBrowserOrigins)();
-    const corsMiddleware = cors({
-        credentials: true,
-        exposedHeaders: ["X-API-Version", "X-API-BOS-CONFIG-Version"],
-        origin(origin, callback) {
-            // An origin outside the list only gets no CORS headers, so the browser blocks
-            // the cross-origin response itself. Passing an Error here would turn every
-            // request carrying an Origin header (e.g. Swagger UI served by this API on its
-            // own origin) into a 500. CSRF on cookie sessions is handled by sessionCsrfProtection.
-            callback(null, !origin || allowedOrigins.includes(origin.replace(/\/$/, "")));
-        },
-    });
-    app.use((req, res, next) => {
-        const isAuthCallback = req.method === "POST" && ["/callback", "/api/v1/callback"].includes(req.path);
-        if (isAuthCallback)
-            return next();
-        return corsMiddleware(req, res, next);
-    });
-    app.use(session_1.sessionCsrfProtection);
+    app.use(cors({ origin: "*", exposedHeaders: ["X-API-Version", "X-API-BOS-CONFIG-Version"] }));
     const bodyParserTicket = bodyParser.json({ limit: "500mb" });
     app.use((req, res, next) => {
         if (req.originalUrl === "/api/v1/node/convert_base_64" || req.originalUrl === "/api/v1/ticket/create_ticket")

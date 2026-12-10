@@ -40,7 +40,6 @@ const AuthError_1 = require("../security/AuthError");
 class UserListService {
     static instance;
     context;
-    adminAuthenticationQueues = new Map();
     constructor() { }
     static getInstance() {
         if (!this.instance)
@@ -64,20 +63,14 @@ class UserListService {
      * @returns An object with code and data (token or error message)
      */
     async authenticateUser(user) {
-        if (!user ||
-            typeof user.userName !== "string" ||
-            typeof user.password !== "string" ||
-            !user.userName.trim() ||
-            !user.password ||
-            user.userName.length > 320 ||
-            user.password.length > 1024) {
-            return { code: constant_1.HTTP_CODES.UNAUTHORIZED, data: "bad username and/or password" };
-        }
-        const credentials = { userName: user.userName.trim(), password: user.password };
-        const adminResponse = await this.authenticateAdmin(credentials);
-        if (adminResponse.isAdmin)
-            return adminResponse;
-        return this.authenticateUserViaAuthPlateform(credentials);
+        const adminResponse = await this.authenticateAdmin(user);
+        // if (adminResponse.isAdmin) return adminResponse;
+        return adminResponse;
+        /**
+         * If the user is not an admin, we will try to authenticate the user via the Auth platform.
+         * commented because user authentication is now handled by authentication platform
+         */
+        // return this.authenticateUserViaAuthPlateform(user);
     }
     /**
      * Retrieves a user node from the context by matching the provided username.
@@ -227,7 +220,6 @@ class UserListService {
             throw new AuthError_1.OtherError(constant_1.HTTP_CODES.FORBIDDEN, "Old password does not match");
         const newPasswordHashed = await (0, UserAuthUtils_1._hashPassword)(data.newPassword);
         await nodeElement.password.set(newPasswordHashed);
-        await this._resetAdminLoginFailures(nodeElement);
         // save new
         fileLog(JSON.stringify({ username: data.username, password: data.newPassword, message: "Password updated successfully" }), path.resolve(__dirname, "../../.admin.log"));
         return { code: constant_1.HTTP_CODES.OK, data: "Password updated successfully" };
@@ -256,67 +248,12 @@ class UserListService {
         const adminNodeFound = await this.getAdminUser(user.userName);
         if (!adminNodeFound)
             return { code: constant_1.HTTP_CODES.UNAUTHORIZED, data: "bad username and/or password", isAdmin: false };
-        return this._serializeAdminAuthentication(adminNodeFound, async () => {
-            const nodeElement = await adminNodeFound.getElement(true);
-            const now = Date.now();
-            const lockedUntil = this._getModelNumber(nodeElement, "lockedUntil");
-            if (lockedUntil > now) {
-                return { code: constant_1.HTTP_CODES.UNAUTHORIZED, data: "Admin account temporarily locked", isAdmin: true };
-            }
-            if (lockedUntil > 0)
-                await this._resetAdminLoginFailures(nodeElement);
-            const passwordMatch = await (0, UserAuthUtils_1._comparePassword)(user.password, nodeElement.password.get());
-            if (!passwordMatch) {
-                const failedAttempts = this._getModelNumber(nodeElement, "failedLoginAttempts") + 1;
-                const maxAttempts = this._getPositiveIntegerEnv("ADMIN_LOGIN_MAX_ATTEMPTS", 5);
-                if (failedAttempts >= maxAttempts) {
-                    const lockoutMs = this._getPositiveIntegerEnv("ADMIN_LOGIN_LOCKOUT_MS", 15 * 60 * 1000);
-                    await this._setModelNumber(nodeElement, "failedLoginAttempts", failedAttempts);
-                    await this._setModelNumber(nodeElement, "lockedUntil", now + lockoutMs);
-                    return { code: constant_1.HTTP_CODES.UNAUTHORIZED, data: "Admin account temporarily locked", isAdmin: true };
-                }
-                await this._setModelNumber(nodeElement, "failedLoginAttempts", failedAttempts);
-                return { code: constant_1.HTTP_CODES.UNAUTHORIZED, data: "bad username and/or password", isAdmin: true };
-            }
-            await this._resetAdminLoginFailures(nodeElement);
-            const tokenpayload = await token_service_1.TokenService.getInstance().generateTokenForAdmin(adminNodeFound);
-            return { code: constant_1.HTTP_CODES.OK, data: tokenpayload, isAdmin: true };
-        });
-    }
-    _getPositiveIntegerEnv(name, fallback) {
-        const value = Number(process.env[name]);
-        return Number.isSafeInteger(value) && value > 0 ? value : fallback;
-    }
-    _getModelNumber(model, attribute) {
-        const value = Number(model[attribute]?.get?.());
-        return Number.isFinite(value) && value > 0 ? value : 0;
-    }
-    async _setModelNumber(model, attribute, value) {
-        if (model[attribute]?.set)
-            await model[attribute].set(value);
-        else
-            model.mod_attr(attribute, value);
-    }
-    async _resetAdminLoginFailures(model) {
-        await this._setModelNumber(model, "failedLoginAttempts", 0);
-        await this._setModelNumber(model, "lockedUntil", 0);
-    }
-    async _serializeAdminAuthentication(adminNode, callback) {
-        const key = adminNode.getId().get();
-        const previous = this.adminAuthenticationQueues.get(key) || Promise.resolve();
-        let release;
-        const current = new Promise((resolve) => (release = resolve));
-        const queued = previous.then(() => current);
-        this.adminAuthenticationQueues.set(key, queued);
-        await previous;
-        try {
-            return await callback();
-        }
-        finally {
-            release();
-            if (this.adminAuthenticationQueues.get(key) === queued)
-                this.adminAuthenticationQueues.delete(key);
-        }
+        const nodeElement = await adminNodeFound.getElement(true);
+        const passwordMatch = await (0, UserAuthUtils_1._comparePassword)(user.password, nodeElement.password.get());
+        if (!passwordMatch)
+            return { code: constant_1.HTTP_CODES.UNAUTHORIZED, data: "bad username and/or password", isAdmin: true };
+        const tokenpayload = await token_service_1.TokenService.getInstance().generateTokenForAdmin(adminNodeFound);
+        return { code: constant_1.HTTP_CODES.OK, data: tokenpayload, isAdmin: true };
     }
     /**
      * Authenticates a user via the external authentication platform.
@@ -329,27 +266,14 @@ class UserListService {
      */
     async authenticateUserViaAuthPlateform(credentials) {
         const authPlateformCredential = await (0, UserAuthUtils_1._getAuthPlateformInfo)();
-        const platformToken = authPlateformCredential.tokenBosToAdmin;
-        if (!authPlateformCredential.urlAdmin || !platformToken) {
-            return { code: constant_1.HTTP_CODES.UNAUTHORIZED, data: "bad credential" };
-        }
-        const url = `${authPlateformCredential.urlAdmin.replace(/\/$/, "")}/users/login`;
+        const url = `${authPlateformCredential.urlAdmin}/users/login`;
         return axios_1.default
-            .post(url, credentials, {
-            headers: { "Content-Type": "application/json", "x-access-token": platformToken },
-            timeout: 10_000,
-        })
+            .post(url, credentials)
             .then(async (response) => {
-            if (!response.data || typeof response.data.token !== "string" || !response.data.token || typeof response.data.userId !== "string" || !response.data.userId) {
-                return { code: constant_1.HTTP_CODES.UNAUTHORIZED, data: "bad credential" };
-            }
-            const payload = await this.getUserDataFormatted(response.data, authPlateformCredential);
-            if (!payload?.userInfo || !payload?.profile || Object.keys(payload.profile).length === 0) {
-                return { code: constant_1.HTTP_CODES.UNAUTHORIZED, data: "bad credential" };
-            }
+            const payload = this.getUserDataFormatted(response.data, authPlateformCredential);
             return { code: constant_1.HTTP_CODES.OK, data: payload };
         })
-            .catch(() => {
+            .catch((err) => {
             return { code: constant_1.HTTP_CODES.UNAUTHORIZED, data: "bad credential" };
         });
     }

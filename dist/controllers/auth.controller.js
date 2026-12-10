@@ -43,7 +43,6 @@ const tsoa_1 = require("tsoa");
 const AuthError_1 = require("../security/AuthError");
 const authentication_1 = require("../security/authentication");
 const utils_1 = require("../security/utils");
-const session_1 = require("../security/session");
 const SpinalRedisMiddleware_1 = require("../middlewares/SpinalRedisMiddleware");
 const ADMIN_APPS = require("../defaultApps/adminApps.json");
 const redisServiceInstance = SpinalRedisMiddleware_1.default.getInstance();
@@ -53,50 +52,9 @@ let AuthController = class AuthController extends tsoa_1.Controller {
     constructor() {
         super();
     }
-    async createSession(req, credential) {
-        try {
-            const { code, data } = await serviceInstance.authenticate(credential);
-            if (code !== constant_1.HTTP_CODES.OK || typeof data === "string" || !data?.token) {
-                this.setStatus(constant_1.HTTP_CODES.UNAUTHORIZED);
-                return { code: constant_1.HTTP_CODES.UNAUTHORIZED, message: "Invalid credentials" };
-            }
-            redisServiceInstance.set(data.token, data);
-            (0, session_1.setSessionCookie)(req, req.res, data.token, data.expieredToken);
-            this.setStatus(constant_1.HTTP_CODES.OK);
-            return { code: constant_1.HTTP_CODES.OK, userInfo: data.userInfo };
-        }
-        catch (_error) {
-            this.setStatus(constant_1.HTTP_CODES.UNAUTHORIZED);
-            return { code: constant_1.HTTP_CODES.UNAUTHORIZED, message: "Invalid credentials" };
-        }
-    }
-    async getSession(req) {
-        try {
-            const tokenInfo = await (0, authentication_1.checkAndGetTokenInfo)(req);
-            (0, session_1.setSessionCookie)(req, req.res, (0, utils_1.getToken)(req), tokenInfo.expieredToken);
-            this.setStatus(constant_1.HTTP_CODES.OK);
-            return { code: constant_1.HTTP_CODES.OK, data: { userInfo: tokenInfo.userInfo } };
-        }
-        catch (_error) {
-            (0, session_1.clearSessionCookie)(req, req.res);
-            this.setStatus(constant_1.HTTP_CODES.UNAUTHORIZED);
-            return { code: constant_1.HTTP_CODES.UNAUTHORIZED, message: constant_1.SECURITY_MESSAGES.INVALID_TOKEN };
-        }
-    }
-    async closeSession(req) {
-        const token = (0, utils_1.getToken)(req);
-        const deleted = token ? await tokenService.revokeToken(token) : false;
-        (0, session_1.clearSessionCookie)(req, req.res);
-        this.setStatus(deleted ? constant_1.HTTP_CODES.OK : constant_1.HTTP_CODES.UNAUTHORIZED);
-        return { message: deleted ? "Session closed" : constant_1.SECURITY_MESSAGES.INVALID_TOKEN };
-    }
-    async authenticate(req, credential) {
+    async authenticate(credential) {
         // public async authenticate(@Body() credential: IUserCredential): Promise<string | IUserToken | { message: string }> {
         try {
-            if (req.headers.origin) {
-                this.setStatus(constant_1.HTTP_CODES.FORBIDDEN);
-                return { message: "Browser clients must use /api/v1/session/login" };
-            }
             const { code, data } = await serviceInstance.authenticate(credential);
             this.setStatus(code);
             const token = typeof data === "string" ? null : data.token;
@@ -109,12 +67,8 @@ let AuthController = class AuthController extends tsoa_1.Controller {
             return { message: error.message };
         }
     }
-    async consumeCodeUnique(req, data) {
+    async consumeCodeUnique(data) {
         try {
-            if (req.headers.origin) {
-                this.setStatus(constant_1.HTTP_CODES.FORBIDDEN);
-                return { message: "Token responses are not available to browser clients" };
-            }
             const resp = await serviceInstance.consumeCodeUnique(data.code);
             this.setStatus(constant_1.HTTP_CODES.OK);
             const token = resp.token;
@@ -225,21 +179,6 @@ let AuthController = class AuthController extends tsoa_1.Controller {
             return { message: error.message };
         }
     }
-    async getAuthCookieName(req) {
-        try {
-            if (!session_1.AUTH_COOKIE_NAME)
-                throw new Error("Auth cookie name is not defined");
-            const clientUrl = typeof req.query.clientUrl === "string" ? req.query.clientUrl.trim().replace(/\/$/, "") : "";
-            if (!clientUrl || !(0, session_1.isAllowedBrowserOrigin)(clientUrl))
-                throw new Error("Invalid or unauthorized client URL");
-            this.setStatus(constant_1.HTTP_CODES.OK);
-            return { name: session_1.AUTH_COOKIE_NAME, clientUrl };
-        }
-        catch (error) {
-            this.setStatus(constant_1.HTTP_CODES.BAD_REQUEST);
-            return { message: error.message };
-        }
-    }
     async updateUserPassword(req, data) {
         try {
             const token = (0, utils_1.getToken)(req);
@@ -294,44 +233,17 @@ let AuthController = class AuthController extends tsoa_1.Controller {
 exports.AuthController = AuthController;
 __decorate([
     (0, tsoa_1.Security)(constant_1.SECURITY_NAME.all),
-    (0, tsoa_1.Post)("/session/login"),
-    __param(0, (0, tsoa_1.Request)()),
-    __param(1, (0, tsoa_1.Body)()),
-    __metadata("design:type", Function),
-    __metadata("design:paramtypes", [Object, Object]),
-    __metadata("design:returntype", Promise)
-], AuthController.prototype, "createSession", null);
-__decorate([
-    (0, tsoa_1.Security)(constant_1.SECURITY_NAME.all),
-    (0, tsoa_1.Get)("/session"),
-    __param(0, (0, tsoa_1.Request)()),
-    __metadata("design:type", Function),
-    __metadata("design:paramtypes", [Object]),
-    __metadata("design:returntype", Promise)
-], AuthController.prototype, "getSession", null);
-__decorate([
-    (0, tsoa_1.Security)(constant_1.SECURITY_NAME.all),
-    (0, tsoa_1.Post)("/session/logout"),
-    __param(0, (0, tsoa_1.Request)()),
-    __metadata("design:type", Function),
-    __metadata("design:paramtypes", [Object]),
-    __metadata("design:returntype", Promise)
-], AuthController.prototype, "closeSession", null);
-__decorate([
-    (0, tsoa_1.Security)(constant_1.SECURITY_NAME.all),
     (0, tsoa_1.Post)("/auth"),
-    __param(0, (0, tsoa_1.Request)()),
-    __param(1, (0, tsoa_1.Body)()),
+    __param(0, (0, tsoa_1.Body)()),
     __metadata("design:type", Function),
-    __metadata("design:paramtypes", [Object, Object]),
+    __metadata("design:paramtypes", [Object]),
     __metadata("design:returntype", Promise)
 ], AuthController.prototype, "authenticate", null);
 __decorate([
     (0, tsoa_1.Post)("/consume/code"),
-    __param(0, (0, tsoa_1.Request)()),
-    __param(1, (0, tsoa_1.Body)()),
+    __param(0, (0, tsoa_1.Body)()),
     __metadata("design:type", Function),
-    __metadata("design:paramtypes", [Object, Object]),
+    __metadata("design:paramtypes", [Object]),
     __metadata("design:returntype", Promise)
 ], AuthController.prototype, "consumeCodeUnique", null);
 __decorate([
@@ -383,14 +295,6 @@ __decorate([
     __metadata("design:paramtypes", [Object]),
     __metadata("design:returntype", Promise)
 ], AuthController.prototype, "syncDataToAdmin", null);
-__decorate([
-    (0, tsoa_1.Security)(constant_1.SECURITY_NAME.bearerAuth),
-    (0, tsoa_1.Get)("/get_bos_cookie_name"),
-    __param(0, (0, tsoa_1.Request)()),
-    __metadata("design:type", Function),
-    __metadata("design:paramtypes", [Object]),
-    __metadata("design:returntype", Promise)
-], AuthController.prototype, "getAuthCookieName", null);
 __decorate([
     (0, tsoa_1.Security)(constant_1.SECURITY_NAME.bearerAuth),
     (0, tsoa_1.Put)("/update_user_password"),

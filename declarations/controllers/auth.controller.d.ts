@@ -4,15 +4,10 @@ import { Controller } from "tsoa";
 import { IAdmin, IAdminCredential, IAppCredential, IApplicationToken, IOAuth2Credential, IBosCredential, IUserCredential, IUserToken } from "../interfaces";
 export declare class AuthController extends Controller {
     constructor();
-    createSession(req: express.Request, credential: IUserCredential): Promise<any>;
-    getSession(req: express.Request): Promise<any>;
-    closeSession(req: express.Request): Promise<{
+    authenticate(credential: IUserCredential | IAppCredential | IOAuth2Credential): Promise<string | IApplicationToken | IUserToken | {
         message: string;
     }>;
-    authenticate(req: express.Request, credential: IUserCredential | IAppCredential | IOAuth2Credential): Promise<string | IApplicationToken | IUserToken | {
-        message: string;
-    }>;
-    consumeCodeUnique(req: express.Request, data: {
+    consumeCodeUnique(data: {
         code: string;
     }): Promise<string | IApplicationToken | IUserToken | {
         message: string;
@@ -36,12 +31,6 @@ export declare class AuthController extends Controller {
         message: string;
     }>;
     syncDataToAdmin(req: express.Request): Promise<{
-        message: string;
-    }>;
-    getAuthCookieName(req: express.Request): Promise<{
-        name: string;
-        clientUrl: string;
-    } | {
         message: string;
     }>;
     updateUserPassword(req: express.Request, data: {
