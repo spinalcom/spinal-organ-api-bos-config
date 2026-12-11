@@ -1,25 +1,35 @@
 # spinal-organ-api-bos-config
 
-Api server that handles most of possible queries to spinalhub - More secured than regular api-server.
+API du BOS : elle sert le portail (`spinal-apps-portail-bos`) et les applications externes, en
+contrôlant pour chaque requête le profil de l'utilisateur (contextes visibles, contextes
+modifiables, applications, routes). Elle s'appuie sur `spinal-organ-api-server` pour les routes
+`/api/v1` et `/api/v2`, et sur `spinal-organ-auth` pour l'authentification.
+
+```
+ navigateur ──► portail (spinal-apps-portail-bos) ──► API BOS (ce dépôt) ──► hub (SpinalHub)
+                                                        │
+                                                        └──► Auth (spinal-organ-auth) ──► hub
+```
+
+- **Sommaire** : [Installation](#installation) · [Premier démarrage](#premier-démarrage) ·
+  [Production](#mise-en-production) · [Mise à jour](#mise-à-jour-dune-installation-existante) ·
+  [Dépannage](#dépannage) · [Référence](#référence)
 
 ## Installation
 
-### Install `spinalcom-utils`
+### Prérequis
 
-You can install `spinalcom-utils` by running the following command:
+- Node.js 20 ou plus récent, `npm`, et `pm2` pour l'exploitation (`npm i -g pm2`).
+- Un hub SpinalHub démarré, et un compte hub pour cette API (identifiant numérique + mot de passe).
+- Une instance Auth (`spinal-organ-auth`) joignable, en HTTPS en production.
+- `spinalcom-utils` :
 
-```bash
-git clone https://github.com/spinalcom/spinalcom-utils.git
-cd spinalcom-utils
-npm install
-npm link
-```
+  ```bash
+  git clone https://github.com/spinalcom/spinalcom-utils.git
+  cd spinalcom-utils && npm install && npm link
+  ```
 
-For more information about spinalcom-utils, visit the [documentation](https://github.com/spinalcom/spinalcom-utils/blob/master/README.md)
-
-### Install `spinal-organ-api-bos-config`
-
-You can install `spinal-organ-api-bos-config` by running the following commands:
+### 1. Récupérer et installer
 
 ```bash
 git clone https://github.com/spinalcom/spinal-organ-api-bos-config.git
@@ -27,222 +37,232 @@ cd spinal-organ-api-bos-config
 spinalcom-utils i
 ```
 
-### Requirements
-
-You must have a .env file at the root of the project with the following variables :
+### 2. Créer le `.env`
 
 ```bash
-USER_ID=XXX
-USER_MDP="XXXXXXXXXXX"
-HUB_HOST=XXXXXXXX
-HUB_PORT=XXXXX
-HUB_PROTOCOL="XXXX"                         # http or https
-SERVER_PORT="XXXX"                          # Port on which the server will listen ideally HUB_PORT+7
-
-CONFIG_DIRECTORY_PATH="/__users__/admin/"
-CONFIG_FILE_NAME="BOSConfig"
-WEBSOCKET_ALERT_TIME="60000"
-ORGAN_NAME="xxxxxxxxxx"                     # Name of the organ. Used by monitoring platform.
-CORS_ALLOWED_ORIGINS="https://wall-a.example.com,https://wall-b.example.com" # SpinalWall/interfaces allowed to initiate a login
-
-# Must be unique per project and identical in the matching SpinalWall .env.
-AUTH_COOKIE_NAME="token_myproject"
-AUTH_COOKIE_DOMAIN="spinalcom.com"
-AUTH_COOKIE_SECURE="true"
-AUTH_COOKIE_SAME_SITE="lax"
-
-RUN_STARTUP_TASK="1"                        # or "0" to disable the startup task ( calling specific api routes)
-
-# Optional admin account lockout policy (defaults shown below)
-ADMIN_LOGIN_MAX_ATTEMPTS="5"
-ADMIN_LOGIN_LOCKOUT_MS="900000"             # 15 minutes
-ADMIN_TOKEN_TTL_MINUTES="1440"              # Admin token lifetime in minutes; positive integer, no upper limit
-
+npm run setup:env
 ```
 
-When the local `admin` account is created for the first time, a cryptographically
-random password is written to `.admin-initial-password`. The file is readable
-only by its owner (`0600`), ignored by Git and automatically deleted after the
-administrator changes the password. The password cannot be supplied through
-the environment.
+La commande part du modèle `.env copy`, pose les questions nécessaires (hub, port, cookie de
+session, URL du portail, production ou non), garde les valeurs déjà présentes, sauvegarde l'ancien
+`.env` en `.env.bak-<date>` et n'affiche jamais un secret.
 
-The API only accepts the authentication token from the `Authorization` header, the
-session cookie, the `x-access-token` header or the body; never from the URL query
-string (`?token=`). Websocket clients pass it in `auth.token` (or rely on the cookie).
-An account flagged `mustChangePassword` is answered `403 PASSWORD_CHANGE_REQUIRED`
-everywhere except `/api/v1/session`, `/api/v1/session/logout` and `/api/v1/update_user_password`.
-After a successful password change, the API attempts to replace the current
-session with a new token from the same account. Browser clients receive it only
-in the HttpOnly cookie. If `sessionRenewed` is `false`, the password was changed
-but the user needs to sign in again.
-### BOS signing key and authentication platform client secret
-
-On the first startup of a fresh or legacy graph, if `BOS_TOKEN_SECRET` is
-unset or empty, the BOS API generates a random 32-byte Base64 key and saves
-it in its server-side `.env` (written with mode `0600`). Start only one
-process for this step. For multi-host or read-only deployments, generate the
-key once with `openssl rand -base64 32` and inject it from your deployment's
-secret store. Keep it stable and backed up separately from the graph; all
-BOS API processes serving the same graph need the same root. If a graph
-already uses a root and the key is missing, restore it instead of generating
-another one.
-BOS derives separate keys for local JWT signing and graph encryption. Do not
-share this root with the Auth service or change Auth's JWT key. Rotating the
-BOS root requires migrating encrypted graph data and planning for session
-invalidation.
-
-When upgrading an existing deployment, stop old BOS API processes and start
-one upgraded process per graph before starting additional workers. On startup,
-BOS encrypts the old signing key and removes the plaintext key from the graph.
-Existing local JWTs remain valid only while registered in the graph and until
-their original expiration or 24 hours after migration, whichever comes first.
-Restarts do not extend that window. If the graph has a client secret encrypted
-with `BOS_AUTH_SECRET_KEY`, supply that old key during the upgrade so BOS can
-re-encrypt the existing secret. Remove the old variable after the migration
-has persisted for every affected graph. No platform re-registration is needed.
-
-Enter the Auth client secret when registering the platform. BOS encrypts it
-with AES-256-GCM in the configuration graph and does not return it to the
-browser. Use HTTPS for the BOS portal, BOS API and the registered Auth URL.
-`AUTH_CLIENT_SECRET` is no longer read.
-
-For an older BOS that is already registered but has no saved client secret:
-
-1. In Auth, open the existing platform and verify that its client ID matches
-   the one recorded in BOS. Do not create a new platform.
-2. Select **Rotate client secret**. This invalidates the previous secret and
-   displays the new one once, without changing the platform ID or profile assignments.
-3. In the BOS authentication platform settings, choose **Configure client
-   secret** and enter the new value. BOS verifies it with Auth before saving
-   it. Keep the existing registration; do not use **Register**.
-4. Synchronize with Auth. Use the same BOS action after rotating the secret
-   later; no restart is needed to update the stored client secret.
-
-HTTP loopback recovery is enabled by default for existing registrations on
-`http://localhost`, `http://127.0.0.1` or `http://[::1]`. Auth must be reachable
-on the BOS API process's own loopback interface; `localhost` secret requests
-connect to `127.0.0.1` without redirects or proxies. Set
-`BOS_ALLOW_HTTP_LOOPBACK_AUTH=false` in production and restart the BOS API to
-disable this exception. New registrations still require HTTPS.
-
-BOS renews its platform token just before expiry or when Auth rejects it
-during login, synchronization, verification, or revocation; it retries a
-failed request at most once. Without a stored client secret, BOS can only
-exchange the previous token within Auth's renewal grace period. Rejected user
-or application tokens are not refreshed this way.
-
-Auth sends a fresh 60-second `AuthPlatform` token to BOS for synchronization
-and login configuration. Each token is scoped to the recipient platform and
-one operation. BOS validates the token with its registered Auth service;
-the old permanent `TokenAdminBos` credential is no longer accepted. Update
-both services together. No new secret or platform re-registration is required.
-
-`AUTH_COOKIE_NAME` accepts letters, digits, `_` and `-`. Giving each project a
-different name prevents project sessions from overwriting one another. The API
-and SpinalWall must use the same name and domain so they address the same
-cookie. Note that a cookie scoped to `spinalcom.com` is still sent by browsers
-to every `*.spinalcom.com` host; full transport isolation requires a distinct
-parent domain per project or a server-side token handoff.
-
-The ecosystem.config is setup to run in cluster mode with `1` instance, if you want to change the number of instances, add in the .env `PM2_INSTANCES=` a `number` or `max` to use the maximum of threads of the computer.
+Le nom et le domaine du cookie de session doivent être **identiques dans le portail**. Si le
+portail est déjà installé, reprenez ses valeurs :
 
 ```bash
-PM2_INSTANCES=2
+npm run setup:env -- --from ../spinal-apps-portail-bos
 ```
 
-With `RUN_STARTUP_TASK="1"` (it is implemented in spinal-organ-api-server, see
-its README), a single instance listens right away, then loads the node snapshot
-back, runs the startup task in the background and writes a fresh snapshot
-(`snapshots/nodes.json`) once it is done, for the next start.
+Valeurs indispensables (le détail de chaque variable est dans `.env copy`) :
 
-With several instances, the instances split the
-startup task between them (it is implemented in spinal-organ-api-server, see
-its README) : the first `FAST_START_INSTANCES` instances (1 by default) listen
-right away and only load the node snapshot in the background, the others run
-the startup task then listen, and one of them writes the node snapshot
-(`snapshots/nodes.json`) once its startup task is done, for the next start.
-`SNAPSHOT_AFTER_PRELOAD="0"` turns that snapshot off.
+| Variable | Rôle |
+|---|---|
+| `USER_ID`, `USER_MDP` | compte hub utilisé par l'API |
+| `HUB_PROTOCOL`, `HUB_HOST`, `HUB_PORT` | adresse du hub |
+| `SERVER_PORT` | port d'écoute de l'API (idéalement `HUB_PORT + 7`) |
+| `SERVER_PROTOCOL`, `SSL_CERT_PATH`, `SSL_KEY_PATH` | HTTPS servi par Node (sinon derrière un proxy TLS) |
+| `AUTH_COOKIE_NAME`, `AUTH_COOKIE_DOMAIN` | cookie de session, **mêmes valeurs que le portail**, nom unique par projet (`token_<projet>`) |
+| `CORS_ALLOWED_ORIGINS` | URL du portail et des interfaces autorisées, séparées par des virgules |
+| `ORGAN_NAME` | nom de l'organe pour la plateforme de monitoring |
+
+### 3. Vérifier, compiler, démarrer
 
 ```bash
-FAST_START_INSTANCES=1       # OPTIONAL | default 1 | instances that listen right away
-SNAPSHOT_AFTER_PRELOAD=1     # OPTIONAL | default 1 | write the node snapshot after the startup task
+npm run check:env -- --with ../spinal-apps-portail-bos   # le .env est-il valide et cohérent avec le portail ?
+npm run build
+pm2 start ecosystem.config.js                            # ou : npm run start
+pm2 save
 ```
 
-The roles are worked out from `PM2_INSTANCES` : after a `pm2 scale`, update it
-in the .env too.
+`ecosystem.config.js` démarre `spinal-api-bos-config-<SERVER_PORT>` en mode cluster, avec
+`PM2_INSTANCES` instances (1 par défaut).
 
-Without PM2 (Docker for instance), set `STARTUP_ROLE=fast` or
-`STARTUP_ROLE=preload` on each service instead : it takes precedence over the
-PM2 index. Share the `snapshots/` folder between the services (a volume).
+## Premier démarrage
 
-After it's launched in pm2 you can change the number of instances via
+1. **Mot de passe admin local** : à la création du compte `admin`, un mot de passe aléatoire est
+   écrit dans `.admin-initial-password` (lisible par le seul propriétaire, ignoré par Git).
+   Récupérez-le, connectez-vous, changez-le : le fichier est alors supprimé.
+2. **Clé de signature `BOS_TOKEN_SECRET`** : si elle est vide, l'API la génère au premier
+   démarrage et l'écrit dans `.env`. **Sauvegardez-la hors du graphe** : sans elle, les données
+   chiffrées du graphe sont perdues. Démarrez un seul processus pour cette étape.
+3. **Enregistrer la plateforme dans Auth** :
+   1. dans Auth, créez la plateforme : Auth affiche son *client ID* et, une seule fois, son
+      *client secret* ;
+   2. dans l'administration du BOS, paramètres de la plateforme d'authentification, saisissez
+      l'URL d'Auth (HTTPS), le *client ID* et le *client secret*, puis **Register**. Le BOS vérifie le secret auprès
+      d'Auth et le stocke chiffré (AES-256-GCM) ; il ne le renvoie jamais au navigateur ;
+   3. synchronisez avec Auth.
+4. **Droits des profils** : un profil lit les contextes qui lui sont donnés et **ne modifie que
+   ceux marqués modifiables**, aucun par défaut. Voir
+   [Droit d'écriture par contexte](#droit-décriture-par-contexte-audit-7142).
+
+## Mise en production
+
+À vérifier avant d'ouvrir l'accès (`npm run check:env` en signale une partie) :
+
+- [ ] HTTPS partout : portail, API BOS, URL d'Auth enregistrée.
+- [ ] `AUTH_COOKIE_SECURE=true`, `AUTH_COOKIE_SAME_SITE=lax` (ou `strict`).
+- [ ] `CORS_ALLOWED_ORIGINS` limité aux URL exactes du portail et des interfaces.
+- [ ] `BOS_ALLOW_HTTP_LOOPBACK_AUTH=false`.
+- [ ] `LOG_BODY` désactivé, `HUB_LEGACY_GET_AUTH_ROUTES=false`, pas de `NODE_TLS_REJECT_UNAUTHORIZED=0`.
+- [ ] `BOS_TOKEN_SECRET` sauvegardée hors du graphe, identique pour tous les processus d'un même graphe.
+- [ ] Mot de passe `admin` changé (`.admin-initial-password` n'existe plus).
+- [ ] Profils : contextes modifiables attribués (`npm run grant:write-access`).
+
+## Mise à jour d'une installation existante
 
 ```bash
-pm2 scale <process_name_in_pm2> <number_of_instances>
-# ex: pm2 scale spinal-api-server-8816-8810 3
+git pull
+spinalcom-utils i
+npm run check:env          # signale les variables nouvelles ou devenues invalides
+npm run build
+pm2 restart ecosystem.config.js
 ```
 
-### Hub account routes: credentials in the body only
+Étapes propres aux versions récentes, à faire **une fois** :
 
-The hub account routes are relayed only in POST, with the credentials in the body (JSON or
-form-urlencoded): `/api/user_id`, `/api/admin_id`, `/api/new_account`, `/api/change_user_password`,
-`/api/delete_account`, `/api/change_user_password_by_admin`, `/api/delete_account_by_admin` and
-`/api/change_account_rights_by_admin`. Body fields: `username`, `password`, `oldPassword`,
-`newPassword`, `userId`, `targetUsername`, `adminId`, `adminPassword`, `rights`.
+| Depuis | À faire |
+|---|---|
+| Droit d'écriture par contexte (audit 7.1.4.2) | `npm run grant:write-access` pour rendre l'écriture aux profils qui créent ou modifient des objets, sinon ils reçoivent `401` à chaque écriture. |
+| Clé `BOS_TOKEN_SECRET` | Arrêtez les anciens processus et démarrez **un seul** processus mis à jour par graphe : il chiffre l'ancienne clé de signature et la retire du graphe. Si le graphe contient un secret client chiffré avec `BOS_AUTH_SECRET_KEY`, fournissez cette ancienne valeur pendant la migration, puis retirez-la. |
+| BOS enregistré sans secret client enregistré | Dans Auth, ouvrez la plateforme existante (même *client ID*), **Rotate client secret** ; dans le BOS, **Configure client secret** avec la nouvelle valeur (pas **Register**), puis synchronisez. `AUTH_CLIENT_SECRET` n'est plus lu. |
+| Jetons `AuthPlatform` | Mettre à jour Auth et l'API BOS ensemble : l'ancien jeton permanent `TokenAdminBos` est refusé. |
+| Routes de compte du hub en POST | Les applications web servies par le hub qui appellent encore `/get_user_id?u=&p=` doivent passer au connecteur 2.5.30. Pendant la migration seulement : `HUB_LEGACY_GET_AUTH_ROUTES=true`. |
 
-The former GET routes put the password in the URL (`/get_user_id?u=&p=`, `/get_change_user_password?op=&np=`...),
-where browsers, proxies and logs keep it (security audit 7.7.4.5). They now answer `410 Gone` and
-name the POST route to use. `/get_new_password` is no longer served at all.
+## Dépannage
 
-`spinal-core-connectorjs` (2.5.x) still calls the GET routes: the hub applications served by this
-API (drive, admin...) cannot log in through it until they use a version that sends POST. During that
-migration only, `HUB_LEGACY_GET_AUTH_ROUTES="true"` relays the GET routes again.
+| Symptôme | Cause probable |
+|---|---|
+| L'API s'arrête au démarrage en nommant une variable | `.env` invalide : corrigez-la, ou `npm run setup:env`. `ENV_CHECK=warn` démarre quand même (urgence seulement). |
+| Boucle de connexion entre le portail et l'API | `AUTH_COOKIE_NAME` ou `AUTH_COOKIE_DOMAIN` différent entre les deux `.env` : `npm run check:env -- --with ../spinal-apps-portail-bos`. |
+| `401` sur toute création ou modification, lecture correcte | Le profil n'a pas le droit d'écriture sur ce contexte : `npm run grant:write-access`. |
+| `401` sur un objet que le profil devrait voir | L'objet n'appartient à aucun contexte du profil (les notes, attributs et séries temporelles suivent l'objet qui les porte). |
+| `403 PASSWORD_CHANGE_REQUIRED` | Le compte doit changer son mot de passe ; seules `/api/v1/session`, `/session/logout` et `/update_user_password` répondent. |
+| `410 Gone` sur `/get_user_id`, `/get_change_user_password`… | Routes GET avec mot de passe dans l'URL, retirées : utiliser les routes POST `/api/...` (connecteur 2.5.30). |
+| Le hub redémarre quand Auth se connecte | Voir le README d'Auth, `npm run repair:token-list`. |
 
-### Write access by context (audit 7.1.4.2)
+## Référence
 
-A profile reads the contexts it is given, and **modifies only the contexts listed as writable** in it: none by default. Creating, updating, moving, linking or deleting an object through `/api/v1` and `/api/v2` needs write access on every object the request loads; the admin profile may modify everything.
+### Authentification des requêtes
 
-- A request is a write unless it is a `GET` or a route listed in `src/security/writeAccess.ts` (`READ_ONLY_ROUTES`, the `POST` routes that only read). A new `POST` route is therefore refused to a read-only profile until it is listed there.
-- Profiles: `writableContextIds` (create and update) and `unauthorizeWriteContextIds` (update). Each context in a profile answer carries `writable: true|false`.
+Le jeton est accepté dans l'en-tête `Authorization`, le cookie de session, l'en-tête
+`x-access-token` ou le corps ; **jamais dans l'URL** (`?token=`). Les clients websocket le passent
+dans `auth.token` (ou s'appuient sur le cookie).
 
-**When deploying**, give the write access back to the profiles that create or change objects, otherwise they get `401` on every write:
+Un compte marqué `mustChangePassword` reçoit `403 PASSWORD_CHANGE_REQUIRED` partout sauf
+`/api/v1/session`, `/api/v1/session/logout` et `/api/v1/update_user_password`. Après le
+changement, l'API tente de remplacer la session par un nouveau jeton du même compte, transmis au
+navigateur uniquement dans le cookie HttpOnly. Si `sessionRenewed` vaut `false`, l'utilisateur
+doit se reconnecter.
+
+### Cookie de session
+
+`AUTH_COOKIE_NAME` accepte lettres, chiffres, `_` et `-`. Un nom différent par projet évite qu'une
+session d'un projet écrase celle d'un autre. L'API et le portail doivent utiliser le même nom et le
+même domaine. Un cookie limité à `spinalcom.com` est tout de même envoyé à tous les hôtes
+`*.spinalcom.com` : une isolation complète demande un domaine parent distinct par projet.
+
+| Portail | API BOS |
+|---|---|
+| `AUTH_COOKIE_NAME` | `AUTH_COOKIE_NAME` (même valeur) |
+| `AUTH_COOKIE_DOMAIN` | `AUTH_COOKIE_DOMAIN` (même valeur) |
+| `SPINAL_API_URL` | son URL publique |
+| son URL publique | dans `CORS_ALLOWED_ORIGINS` |
+
+### Clé de signature et secret de la plateforme Auth
+
+`BOS_TOKEN_SECRET` (`openssl rand -base64 32`) est la racine dont le BOS dérive la clé de
+signature de ses jetons et la clé de chiffrement du graphe. Elle doit rester stable, identique pour
+tous les processus d'un même graphe, et ne doit pas être partagée avec Auth. La changer impose de
+migrer les données chiffrées et invalide les sessions. Pour un déploiement multi-hôtes ou en
+lecture seule, générez-la une fois et injectez-la depuis votre gestionnaire de secrets.
+
+Les jetons locaux émis avant la migration restent valides tant qu'ils sont enregistrés dans le
+graphe, jusqu'à leur expiration ou 24 heures après la migration (le plus tôt des deux).
+
+Le BOS renouvelle son jeton de plateforme juste avant son expiration, ou quand Auth le refuse
+(connexion, synchronisation, vérification, révocation), en relançant la requête une fois au plus.
+Sans secret client enregistré, il ne peut qu'échanger l'ancien jeton pendant le délai de grâce
+d'Auth.
+
+Pour la synchronisation et la configuration de connexion, Auth envoie au BOS un jeton
+`AuthPlatform` valable 60 secondes, limité à la plateforme destinataire et à une opération ; le BOS
+le valide auprès de son Auth enregistré.
+
+Une plateforme déjà enregistrée sur `http://localhost`, `http://127.0.0.1` ou `http://[::1]` peut
+récupérer son secret en HTTP local (`BOS_ALLOW_HTTP_LOOPBACK_AUTH`, activé par défaut, à mettre à
+`false` en production). Les nouveaux enregistrements exigent HTTPS.
+
+### Droit d'écriture par contexte (audit 7.1.4.2)
+
+Un profil lit les contextes qui lui sont donnés et **ne modifie que ceux listés comme modifiables**,
+aucun par défaut ; le profil admin modifie tout. Créer, modifier, déplacer, lier ou supprimer un
+objet via `/api/v1` et `/api/v2` exige le droit d'écriture sur chaque objet chargé par la requête.
+
+- Une requête est une écriture sauf si c'est un `GET` ou une route de `READ_ONLY_ROUTES`
+  (`src/security/writeAccess.ts`, les routes `POST` qui ne font que lire). Une nouvelle route
+  `POST` est donc refusée aux profils en lecture seule tant qu'elle n'y est pas déclarée.
+- API des profils : `writableContextIds` (création et mise à jour), `unauthorizeWriteContextIds`
+  (mise à jour). Chaque contexte d'une réponse de profil porte `writable: true|false`.
 
 ```bash
-npm run grant:write-access                                              # shows each profile: what it reads, what it modifies
-npm run grant:write-access -- --profile "Technicien" --contexts "Tickets"           # what it would change
+npm run grant:write-access                                                # ce que chaque profil lit et modifie
+npm run grant:write-access -- --profile "Technicien" --contexts "Tickets"           # ce qui changerait
 npm run grant:write-access -- --profile "Technicien" --contexts "Tickets" --apply
-npm run grant:write-access -- --all-profiles --contexts all --apply                 # every profile keeps the behavior it had before
+npm run grant:write-access -- --profile "Technicien" --contexts "Tickets" --revoke --apply
+npm run grant:write-access -- --all-profiles --contexts all --apply                 # comportement d'avant pour tous
 ```
 
-## Running the api bos config
+### Routes de compte du hub
+
+Les routes de compte du hub ne sont relayées qu'en POST, identifiants dans le corps (JSON ou
+form-urlencoded) : `/api/user_id`, `/api/admin_id`, `/api/new_account`,
+`/api/change_user_password`, `/api/delete_account`, `/api/change_user_password_by_admin`,
+`/api/delete_account_by_admin`, `/api/change_account_rights_by_admin`. Champs : `username`,
+`password`, `oldPassword`, `newPassword`, `userId`, `targetUsername`, `adminId`, `adminPassword`,
+`rights`.
+
+Les anciennes routes GET (`/get_user_id?u=&p=`…) mettaient le mot de passe dans l'URL (audit
+7.7.4.5) : elles répondent `410 Gone` en nommant la route POST à utiliser.
+`HUB_LEGACY_GET_AUTH_ROUTES=true` les relaie de nouveau, le temps d'une migration seulement.
+
+### Plusieurs instances et tâche de démarrage
+
+`PM2_INSTANCES` (`2`, `max`…) fixe le nombre d'instances. Après un `pm2 scale <nom> <n>`, mettez
+aussi `PM2_INSTANCES` à jour dans `.env`.
+
+Avec `RUN_STARTUP_TASK=1` (implémentée dans `spinal-organ-api-server`) :
+
+- une instance seule écoute tout de suite, recharge l'instantané des nœuds, lance la tâche de
+  démarrage en arrière-plan puis écrit un nouvel instantané (`snapshots/nodes.json`) ;
+- avec plusieurs instances, les `FAST_START_INSTANCES` premières (1 par défaut) écoutent tout de
+  suite et chargent seulement l'instantané ; les autres lancent la tâche puis écoutent, et l'une
+  d'elles écrit l'instantané. `SNAPSHOT_AFTER_PRELOAD=0` désactive cet instantané.
+
+Sans PM2 (Docker), mettez `STARTUP_ROLE=fast` ou `STARTUP_ROLE=preload` sur chaque service et
+partagez le dossier `snapshots/` (volume).
+
+### Contrôle du `.env`
+
+Au démarrage, l'API vérifie son `.env` avant tout le reste et s'arrête en nommant chaque variable
+fausse (identifiants hub ou valeurs du modèle, ports, origines CORS, SameSite, certificats en
+HTTPS). Les réglages risqués en production sont seulement signalés (`BOS_ALLOW_HTTP_LOOPBACK_AUTH`,
+`LOG_BODY`, `HUB_LEGACY_GET_AUTH_ROUTES`, `NODE_TLS_REJECT_UNAUTHORIZED=0`).
+
+`npm run setup:env` n'écrit jamais `BOS_TOKEN_SECRET`. Pour une installation scriptée :
 
 ```bash
-npm run start
-
-# or with pm2 ecosystem.config.js to use with mode cluster:
-pm2 start ecosystem.config.js
-
-# or with pm2:
-pm2 start dist/index.js --name spinal-organ-api-bos-config-<SERVER_PORT>
+npm run setup:env -- --answers bos.json --yes
 ```
 
-## .env check at startup
+### Commandes
 
-The API checks its `.env` before anything else and stops with a message naming
-each wrong variable (hub credentials or template values, ports, CORS origins,
-SameSite, certificates in https). Risky production settings are only warned
-(`BOS_ALLOW_HTTP_LOOPBACK_AUTH`, `LOG_BODY`, `HUB_LEGACY_GET_AUTH_ROUTES`,
-`NODE_TLS_REJECT_UNAUTHORIZED=0`). `ENV_CHECK=warn` starts anyway (emergency
-only).
-
-`npm run setup:env` completes `.env` from `.env copy`: hub, port, session
-cookie, portal origin (CORS), production settings. It keeps the values already
-set, copies the previous `.env` to `.env.bak-<date>` and never prints a secret.
-It does not write `BOS_TOKEN_SECRET`: when it is empty, the API generates it on
-its first start, only if the graph has no root key yet.
-
-```bash
-npm run setup:env -- --from ../spinal-apps-portail-bos    # reuse the portal cookie name and domain
-npm run setup:env -- --answers bos.json --yes             # scripted install
-npm run check:env -- --with ../spinal-apps-portail-bos    # do both .env agree?
-```
+| Commande | Rôle |
+|---|---|
+| `npm run setup:env` / `npm run check:env` | créer ou vérifier le `.env` |
+| `npm run build` | routes et documentation (tsoa), puis compilation dans `dist/` |
+| `npm run start` | compile puis démarre `dist/index.js` |
+| `npm run dev` | développement avec rechargement (nodemon) |
+| `npm run grant:write-access` | droits d'écriture des profils (après `npm run build`) |
+| `node --test test/*.test.js` | tests (`api-auth.test.js` demande une API démarrée) |
