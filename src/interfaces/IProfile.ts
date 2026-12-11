@@ -32,6 +32,8 @@ export interface IProfileAuth {
 	subAppsIds?: string[];
 	apisIds?: string[];
 	contextIds?: string[];
+	/** contexts the profile may modify (create, update, move, link, delete); each one is also readable. None by default (audit 7.1.4.2) */
+	writableContextIds?: string[];
 }
 
 export interface IProfileRes extends IProfileAuthRes {
@@ -44,6 +46,7 @@ export interface IProfileAuthRes {
 	subApps?: SpinalNode[];
 	apis?: SpinalNode[];
 	adminApps?: SpinalNode[];
+	writableContextIds?: string[];
 }
 
 ///////////////////////////////////
@@ -56,4 +59,6 @@ export interface IProfileAuthEdit extends IProfileAuth {
 	unauthorizeSubAppsIds?: string[];
 	unauthorizeApisIds?: string[];
 	unauthorizeContextIds?: string[];
+	/** contexts that stay readable but can no longer be modified */
+	unauthorizeWriteContextIds?: string[];
 }

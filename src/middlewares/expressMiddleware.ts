@@ -31,6 +31,7 @@ import * as swaggerUi from "swagger-ui-express";
 import { ValidateError } from "tsoa";
 import { AuthError } from "../security/AuthError";
 import { checkBeforeRedirectToApi } from "../security/authentication";
+import { getAccessMode, runWithAccess } from "../security/writeAccess";
 import * as swaggerJSON from "../swagger/swagger.json";
 import * as bodyParser from "body-parser";
 import { IDocsLogin, useDocsAuth } from "../security/docsAuth";
@@ -325,7 +326,9 @@ export async function authenticateMiddleware(req: express.Request, res: express.
 		if ((req as any).isFromMonitoring) return res.status(401).json({ error: `Unauthorized` });
 		err = error;
 	}
-	next(err);
+	if (err) return next(err);
+	// the route runs knowing whether it is a read or a write (audit 7.1.4.2)
+	runWithAccess(getAccessMode(req.method, req.originalUrl || req.url), () => next());
 }
 
 export function authenticateRequest(app: express.Application) {

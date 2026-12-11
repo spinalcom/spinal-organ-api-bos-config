@@ -78,6 +78,7 @@ export class UserProfileService {
 		}
 
 		if (userProfile.contextIds) obj.contexts = await this.authorizeProfileToAccessContext(profileNode, userProfile.contextIds);
+		if (userProfile.writableContextIds) await this.authorizeProfileToWriteContext(profileNode, userProfile.writableContextIds);
 
 		await this.context!.addChildInContext(profileNode, CONTEXT_TO_USER_PROFILE_RELATION_NAME, PTR_LST_TYPE, this.context!);
 
@@ -125,6 +126,7 @@ export class UserProfileService {
 		if (userProfile.unauthorizeSubAppsIds) await this.unauthorizeProfileToAccessSubApps(profileNode, userProfile.unauthorizeSubAppsIds);
 		if (userProfile.unauthorizeAppsIds) await this.unauthorizeProfileToAccessApps(profileNode, userProfile.unauthorizeAppsIds);
 		if (userProfile.unauthorizeContextIds) await this.unauthorizeProfileToAccessContext(profileNode, userProfile.unauthorizeContextIds);
+		if (userProfile.unauthorizeWriteContextIds) await this.unauthorizeProfileToWriteContext(profileNode, userProfile.unauthorizeWriteContextIds);
 
 		if (userProfile.apisIds) await this.authorizeProfileToAccessApis(profileNode, userProfile.apisIds);
 
@@ -134,6 +136,7 @@ export class UserProfileService {
 		}
 
 		if (userProfile.contextIds) await this.authorizeProfileToAccessContext(profileNode, userProfile.contextIds);
+		if (userProfile.writableContextIds) await this.authorizeProfileToWriteContext(profileNode, userProfile.writableContextIds);
 
 		return this.getUserProfile(profileNode);
 	}
@@ -272,6 +275,7 @@ export class UserProfileService {
 
 		const res: IProfileAuthRes = {
 			contexts: await this.getAuthorizedContexts(profile, digitalTwinId),
+			writableContextIds: await authorizationInstance.getWritableContextIds(profile, digitalTwinId),
 			apis: await this.getAuthorizedApis(profile),
 			apps: await this.getAuthorizedApps(profile),
 			subApps: await this.getAuthorizedSubApps(profile),
@@ -296,6 +300,18 @@ export class UserProfileService {
 	 * @param digitalTwinId - (Optional) The ID of the digital twin in which the contexts reside.
 	 * @returns A promise that resolves to an array of SpinalContext objects representing the affected contexts.
 	 */
+	public async authorizeProfileToWriteContext(userProfile: string | SpinalNode, contextIds: string | string[], digitalTwinId?: string): Promise<SpinalContext[]> {
+		const profile = userProfile instanceof SpinalNode ? userProfile : await this._getUserProfileNode(userProfile);
+		if (!profile) throw new Error(`no profile Found for ${userProfile}`);
+		return authorizationInstance.authorizeProfileToWriteContext(profile, digitalTwinId as string, contextIds);
+	}
+
+	public async unauthorizeProfileToWriteContext(userProfile: string | SpinalNode, contextIds: string | string[], digitalTwinId?: string): Promise<string[]> {
+		const profile = userProfile instanceof SpinalNode ? userProfile : await this._getUserProfileNode(userProfile);
+		if (!profile) throw new Error(`no profile Found for ${userProfile}`);
+		return authorizationInstance.unauthorizeProfileToWriteContext(profile, digitalTwinId as string, contextIds);
+	}
+
 	public async unauthorizeProfileToAccessContext(userProfile: string | SpinalNode, contextIds: string | string[], digitalTwinId?: string): Promise<SpinalContext[]> {
 		const profile = userProfile instanceof SpinalNode ? userProfile : await this._getUserProfileNode(userProfile);
 		if (!profile) return [];

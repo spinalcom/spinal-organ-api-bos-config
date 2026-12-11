@@ -27,11 +27,16 @@ import { SpinalContext, SpinalGraph, SpinalGraphService, SpinalNode } from "spin
 import { SpinalRelationLstPtr, SpinalRelationPtrLst, SpinalRelationRef } from "spinal-model-graph";
 import type { AnySpinalRelation } from "spinal-model-graph";
 import { IConfig, ISpinalAPIMiddleware } from "spinal-organ-api-server";
-import { EXCLUDES_TYPES, HTTP_CODES } from "../constant";
+import { ADMIN_PROFILE_TYPE, EXCLUDES_TYPES, HTTP_CODES } from "../constant";
+import { authorizationInstance } from "../services/authorization.service";
+import { AccessMode, currentAccessMode } from "../security/writeAccess";
 import { AppProfileService, AppService, DigitalTwinService, UserProfileService } from "../services";
 import { parseDuration } from "../utils/parseTime";
 import { Request, Response, NextFunction } from "express";
 import { authenticateMiddleware } from "./expressMiddleware";
+
+// a note or an attribute category is held by a node, at most a few levels up
+const MAX_HOLDER_DEPTH = 3;
 
 function isSpinalRelation(model: unknown): model is AnySpinalRelation {
 	return model instanceof SpinalRelationRef || model instanceof SpinalRelationLstPtr || model instanceof SpinalRelationPtrLst;
@@ -100,7 +105,11 @@ export default class SpinalAPIMiddleware implements ISpinalAPIMiddleware {
 		this.profilesToGraph.set(profileId, graph);
 	}
 
-	async load<T extends Model>(server_id: number, profileId: string): Promise<T> {
+	/**
+	 * Loads an object for the profile. In a write request (see security/writeAccess) the object must
+	 * be in a context the profile may modify, not only read (audit 7.1.4.2).
+	 */
+	async load<T extends Model>(server_id: number, profileId: string, mode: AccessMode = currentAccessMode()): Promise<T> {
 		if (!server_id) return Promise.reject({ code: 406, message: "Invalid serverId" });
 
 		if (!profileId) return Promise.reject({ code: HTTP_CODES.UNAUTHORIZED, message: "Unauthorized" });
@@ -108,8 +117,12 @@ export default class SpinalAPIMiddleware implements ISpinalAPIMiddleware {
 		let node = FileSystem._objects[server_id];
 		if (!node) node = await this._loadwithConnect(server_id);
 
-		if (node instanceof SpinalFile) return <any>node;
-		const found = await this._nodeIsBelongUserContext(<SpinalNode>node, profileId);
+		// a file model has no link back to the object holding it: it is never modified through its own id
+		if (node instanceof SpinalFile) {
+			if (mode === "write" && !(await this._isAdminProfile(profileId))) return Promise.reject({ code: HTTP_CODES.UNAUTHORIZED, message: "Unauthorized" });
+			return <any>node;
+		}
+		const found = await this._nodeIsBelongUserContext(<SpinalNode>node, profileId, mode);
 		if (!found) return Promise.reject({ code: HTTP_CODES.UNAUTHORIZED, message: "Unauthorized" });
 
 		// SpinalGraphService keeps nodes only (it reads node.info.id): a relation has no info
@@ -196,24 +209,53 @@ export default class SpinalAPIMiddleware implements ISpinalAPIMiddleware {
 		});
 	}
 
-	private async _nodeIsBelongUserContext(node: SpinalNode<any> | AnySpinalRelation, profileId: string): Promise<boolean> {
+	private async _nodeIsBelongUserContext(node: SpinalNode<any> | AnySpinalRelation, profileId: string, mode: AccessMode = "read", depth = 0): Promise<boolean> {
 		// A relation's getType() is its kind (Ref, LstPtr, PtrLst), not a node type:
 		// the profile can read a relation when it can read the relation's parent node.
 		if (isSpinalRelation(node)) {
 			const parent = await node.getParent();
-			return parent ? this._nodeIsBelongUserContext(parent, profileId) : false;
+			return parent ? this._nodeIsBelongUserContext(parent, profileId, mode, depth + 1) : false;
 		}
 
 		const type = node.getType().get();
-		if (EXCLUDES_TYPES.indexOf(type) !== -1) return true;
+		// notes, URLs, attribute categories and time series are in no context: they follow the
+		// object that holds them (audit 7.1.4.3: they used to be given to any profile)
+		if (EXCLUDES_TYPES.indexOf(type) !== -1) {
+			if (depth >= MAX_HOLDER_DEPTH) return false;
+			const holders = await node.getParents().catch((): SpinalNode[] => []);
+			for (const holder of holders) {
+				if (holder && (await this._nodeIsBelongUserContext(holder, profileId, mode, depth + 1))) return true;
+			}
+			return false;
+		}
 
-		const contexts = await this._getProfileContexts(profileId);
+		const contexts = mode === "write" ? await this._getWritableContexts(profileId) : await this._getProfileContexts(profileId);
 
 		const found = contexts.find((context) => {
 			if (node instanceof SpinalContext) return node.getId().get() === context.getId().get();
 			return node.belongsToContext(context);
 		});
 		return found ? true : false;
+	}
+
+	/** the profile's contexts it may modify; all of them for the admin profile */
+	private async _getWritableContexts(profileId: string): Promise<SpinalNode<any>[]> {
+		const contexts = await this._getProfileContexts(profileId);
+		const profile = await this._getProfileNode(profileId);
+		if (!profile) return [];
+		if (profile.getType().get() === ADMIN_PROFILE_TYPE) return contexts;
+
+		const writable = new Set(await authorizationInstance.getWritableContextIds(profile));
+		return contexts.filter((context) => writable.has(context.getId().get()));
+	}
+
+	private async _isAdminProfile(profileId: string): Promise<boolean> {
+		const profile = await this._getProfileNode(profileId);
+		return profile?.getType().get() === ADMIN_PROFILE_TYPE;
+	}
+
+	private async _getProfileNode(profileId: string): Promise<SpinalNode | undefined> {
+		return (await AppProfileService.getInstance()._getAppProfileNode(profileId)) || (await UserProfileService.getInstance()._getUserProfileNode(profileId));
 	}
 
 	private async _getProfileContexts(profileId: string): Promise<SpinalNode<any>[]> {

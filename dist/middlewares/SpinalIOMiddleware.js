@@ -84,7 +84,7 @@ class SpinalIOMiddleware {
         if (typeof contextId === "undefined")
             return;
         if (!isNaN(contextId))
-            return SpinalAPIMiddleware_1.default.getInstance().load(contextId, profileId);
+            return SpinalAPIMiddleware_1.default.getInstance().load(contextId, profileId, "read");
         const graph = await SpinalAPIMiddleware_1.default.getInstance().getProfileGraph(profileId);
         if (!graph)
             return;
@@ -98,7 +98,7 @@ class SpinalIOMiddleware {
     }
     async getNodeWithServerId(server_id, socket) {
         const profileId = await this._getProfileId(socket);
-        return SpinalAPIMiddleware_1.default.getInstance().load(server_id, profileId);
+        return SpinalAPIMiddleware_1.default.getInstance().load(server_id, profileId, "read");
     }
     async getNodeWithStaticId(nodeId, contextId, socket) {
         if (nodeId === contextId) {

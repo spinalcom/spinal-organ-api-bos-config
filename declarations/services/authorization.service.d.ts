@@ -34,6 +34,18 @@ export default class AuthorizationService {
     profileHasAccessToApi(profile: SpinalNode, apiId: string): Promise<SpinalNode | undefined>;
     private _createNodeReference;
     private _addRefToNode;
+    /**
+     * Lets the profile modify the objects of these contexts. Writing implies reading: the contexts
+     * are also made readable. The ids are kept on the profile's digital twin node as one JSON string.
+     */
+    authorizeProfileToWriteContext(profile: SpinalNode, digitalTwinId: string, contextIds: string | string[]): Promise<SpinalContext[]>;
+    /** the contexts stay readable, they can no longer be modified */
+    unauthorizeProfileToWriteContext(profile: SpinalNode, digitalTwinId: string, contextIds: string | string[]): Promise<string[]>;
+    /** ids of the contexts the profile may modify; the admin profile may modify all of them */
+    getWritableContextIds(profile: SpinalNode, digitalTwinId?: string): Promise<string[]>;
+    private _readWritableContextIds;
+    private _writeWritableContextIds;
+    private _removeWritableContextIds;
     private _getRealNode;
     private _getActualDigitalTwinId;
 }

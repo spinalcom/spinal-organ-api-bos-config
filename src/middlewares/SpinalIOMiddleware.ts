@@ -96,7 +96,7 @@ export default class SpinalIOMiddleware implements ISpinalIOMiddleware {
 	public async getContext(contextId: number | string, socket?: Socket): Promise<SpinalNode | undefined> {
 		const profileId = await this._getProfileId(socket);
 		if (typeof contextId === "undefined") return;
-		if (!isNaN(contextId as any)) return SpinalAPIMiddleware.getInstance().load(<number>contextId, profileId);
+		if (!isNaN(contextId as any)) return SpinalAPIMiddleware.getInstance().load(<number>contextId, profileId, "read");
 
 		const graph = await SpinalAPIMiddleware.getInstance().getProfileGraph(profileId);
 		if (!graph) return;
@@ -112,7 +112,7 @@ export default class SpinalIOMiddleware implements ISpinalIOMiddleware {
 
 	public async getNodeWithServerId(server_id: number, socket?: Socket): Promise<SpinalNode | undefined> {
 		const profileId = await this._getProfileId(socket);
-		return SpinalAPIMiddleware.getInstance().load(server_id, profileId);
+		return SpinalAPIMiddleware.getInstance().load(server_id, profileId, "read");
 	}
 
 	public async getNodeWithStaticId(nodeId: string, contextId: string | number, socket?: Socket): Promise<SpinalNode | undefined> {

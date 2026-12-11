@@ -246,6 +246,8 @@ class AuthorizationService {
             await graph.removeChild(context, "hasContext", constant_1.REF_TYPE).catch(() => null);
             contexts.push(context);
         }
+        // a context that can no longer be read can no longer be modified either
+        this._removeWritableContextIds(node, [...contextIds, ...contexts.map((context) => context.getId().get())]);
         return contexts;
         // return contextIds.reduce(async (prom, contextId) => {
         // 	const liste = await prom;
@@ -392,6 +394,87 @@ class AuthorizationService {
             });
             return Promise.resolve(ref);
         }
+    }
+    /////////////////////////////////////////////
+    //     WRITE ACCESS (audit 7.1.4.2)
+    /////////////////////////////////////////////
+    /**
+     * Lets the profile modify the objects of these contexts. Writing implies reading: the contexts
+     * are also made readable. The ids are kept on the profile's digital twin node as one JSON string.
+     */
+    async authorizeProfileToWriteContext(profile, digitalTwinId, contextIds) {
+        if (!Array.isArray(contextIds))
+            contextIds = [contextIds];
+        const contexts = await this.authorizeProfileToAccessContext(profile, digitalTwinId, contextIds);
+        if (contexts.length === 0)
+            return contexts;
+        const node = await this.getAuthorizedDigitalTwinNode(profile, digitalTwinId, true);
+        if (!node)
+            throw `No digitalTwin found for ${digitalTwinId}`;
+        const ids = new Set(this._readWritableContextIds(node));
+        for (const context of contexts)
+            ids.add(context.getId().get());
+        this._writeWritableContextIds(node, [...ids]);
+        return contexts;
+    }
+    /** the contexts stay readable, they can no longer be modified */
+    async unauthorizeProfileToWriteContext(profile, digitalTwinId, contextIds) {
+        if (!Array.isArray(contextIds))
+            contextIds = [contextIds];
+        const node = await this.getAuthorizedDigitalTwinNode(profile, digitalTwinId);
+        if (!node)
+            return [];
+        const contextIdsToRemove = [...contextIds];
+        for (const contextId of contextIds) {
+            const context = await digitalTwin_service_1.DigitalTwinService.getInstance().findContextInDigitalTwin(digitalTwinId || (await this._getActualDigitalTwinId()), contextId).catch(() => undefined);
+            if (context)
+                contextIdsToRemove.push(context.getId().get());
+        }
+        this._removeWritableContextIds(node, contextIdsToRemove);
+        return this._readWritableContextIds(node);
+    }
+    /** ids of the contexts the profile may modify; the admin profile may modify all of them */
+    async getWritableContextIds(profile, digitalTwinId) {
+        if (profile.getType().get() === constant_1.ADMIN_PROFILE_TYPE) {
+            const contexts = await this.getAuthorizedContexts(profile, digitalTwinId);
+            return contexts.map((context) => context.getId().get());
+        }
+        const node = await this.getAuthorizedDigitalTwinNode(profile, digitalTwinId);
+        if (!node)
+            return [];
+        // only the contexts that are still readable
+        const readable = new Set((await this.getAuthorizedContexts(profile, digitalTwinId)).map((context) => context.getId().get()));
+        return this._readWritableContextIds(node).filter((id) => readable.has(id));
+    }
+    _readWritableContextIds(digitalTwinNode) {
+        const value = digitalTwinNode.info[constant_1.PROFILE_WRITABLE_CONTEXTS_ATTRIBUTE]?.get?.();
+        if (typeof value !== "string")
+            return [];
+        try {
+            const ids = JSON.parse(value);
+            return Array.isArray(ids) ? ids.filter((id) => typeof id === "string") : [];
+        }
+        catch (error) {
+            return [];
+        }
+    }
+    _writeWritableContextIds(digitalTwinNode, ids) {
+        // one string, not a list of models: nothing in it can be lost by the hub
+        const value = JSON.stringify([...new Set(ids)]);
+        const attribute = digitalTwinNode.info[constant_1.PROFILE_WRITABLE_CONTEXTS_ATTRIBUTE];
+        if (attribute)
+            attribute.set(value);
+        else
+            digitalTwinNode.info.add_attr({ [constant_1.PROFILE_WRITABLE_CONTEXTS_ATTRIBUTE]: value });
+    }
+    _removeWritableContextIds(digitalTwinNode, contextIds) {
+        const current = this._readWritableContextIds(digitalTwinNode);
+        if (current.length === 0)
+            return;
+        const toRemove = new Set(contextIds);
+        const kept = current.filter((id) => !toRemove.has(id));
+        if (kept.length !== current.length)
+            this._writeWritableContextIds(digitalTwinNode, kept);
     }
     _getRealNode(refNode) {
         return refNode.getElement(false);

@@ -62,6 +62,7 @@ export class AppProfileService {
 		if (appProfile.apisIds) obj.apis = await this.authorizeProfileToAccessApis(profileNode, appProfile.apisIds);
 		if (appProfile.appsIds) obj.apps = await this.authorizeProfileToAccessApps(profileNode, appProfile.appsIds);
 		if (appProfile.contextIds) obj.contexts = await this.authorizeProfileToAccessContext(profileNode, appProfile.contextIds);
+		if (appProfile.writableContextIds) await this.authorizeProfileToWriteContext(profileNode, appProfile.writableContextIds);
 
 		await this.context!.addChildInContext(profileNode, CONTEXT_TO_USER_PROFILE_RELATION_NAME, PTR_LST_TYPE, this.context);
 
@@ -208,6 +209,7 @@ export class AppProfileService {
 
 		return {
 			contexts: await this.getAuthorizedContexts(profile!, digitalTwinId),
+			writableContextIds: await authorizationInstance.getWritableContextIds(profile!, digitalTwinId),
 			apis: await this.getAuthorizedApis(profile!),
 			apps: await this.getAuthorizedApps(profile!),
 		};
@@ -226,6 +228,18 @@ export class AppProfileService {
 	 * @return {*}  {Promise<SpinalContext[]>}
 	 * @memberof AppProfileService
 	 */
+	public async authorizeProfileToWriteContext(appProfile: string | SpinalNode, contextIds: string | string[], digitalTwinId: string = ""): Promise<SpinalContext[]> {
+		const profile = appProfile instanceof SpinalNode ? appProfile : await this._getAppProfileNode(appProfile);
+		if (!profile) throw new Error(`no profile Found for ${appProfile}`);
+		return authorizationInstance.authorizeProfileToWriteContext(profile, digitalTwinId, contextIds);
+	}
+
+	public async unauthorizeProfileToWriteContext(appProfile: string | SpinalNode, contextIds: string | string[], digitalTwinId: string = ""): Promise<string[]> {
+		const profile = appProfile instanceof SpinalNode ? appProfile : await this._getAppProfileNode(appProfile);
+		if (!profile) throw new Error(`no profile Found for ${appProfile}`);
+		return authorizationInstance.unauthorizeProfileToWriteContext(profile, digitalTwinId, contextIds);
+	}
+
 	public async unauthorizeProfileToAccessContext(appProfile: string | SpinalNode, contextIds: string | string[], digitalTwinId: string = ""): Promise<SpinalContext[]> {
 		const profile = appProfile instanceof SpinalNode ? appProfile : await this._getAppProfileNode(appProfile);
 		return authorizationInstance.unauthorizeProfileToAccessContext(profile!, digitalTwinId, contextIds);
@@ -374,7 +388,9 @@ export class AppProfileService {
 		});
 	}
 
-	private _unauthorizeAll(profile: SpinalNode, data: { unauthorizeApisIds?: string[]; unauthorizeAppsIds?: string[]; unauthorizeContextIds?: string[] }) {
+	private async _unauthorizeAll(profile: SpinalNode, data: { unauthorizeApisIds?: string[]; unauthorizeAppsIds?: string[]; unauthorizeContextIds?: string[]; unauthorizeWriteContextIds?: string[] }) {
+		// before the contexts themselves: both change the same profile node
+		if (data.unauthorizeWriteContextIds) await this.unauthorizeProfileToWriteContext(profile, data.unauthorizeWriteContextIds);
 		const unauthorizePromises: Promise<SpinalNode[]>[] = [];
 
 		if (data.unauthorizeApisIds) unauthorizePromises.push(this.unauthorizeProfileToAccessApis(profile, data.unauthorizeApisIds));
@@ -384,7 +400,7 @@ export class AppProfileService {
 		return Promise.all(unauthorizePromises);
 	}
 
-	private async _authorizeAll(profile: SpinalNode, data: { apisIds?: string[]; appsIds?: string[]; contextIds?: string[] }): Promise<IProfileAuthRes> {
+	private async _authorizeAll(profile: SpinalNode, data: { apisIds?: string[]; appsIds?: string[]; contextIds?: string[]; writableContextIds?: string[] }): Promise<IProfileAuthRes> {
 		const authorizePromises: Promise<SpinalNode[]>[] = [];
 
 		authorizePromises.push(this.authorizeProfileToAccessApis(profile, data.apisIds || []));
@@ -392,6 +408,7 @@ export class AppProfileService {
 		authorizePromises.push(this.authorizeProfileToAccessContext(profile, data.contextIds || []));
 
 		const [apis, apps, contexts] = await Promise.all(authorizePromises);
+		if (data.writableContextIds) await this.authorizeProfileToWriteContext(profile, data.writableContextIds);
 		return {
 			apis,
 			apps,

@@ -198,6 +198,22 @@ name the POST route to use. `/get_new_password` is no longer served at all.
 API (drive, admin...) cannot log in through it until they use a version that sends POST. During that
 migration only, `HUB_LEGACY_GET_AUTH_ROUTES="true"` relays the GET routes again.
 
+### Write access by context (audit 7.1.4.2)
+
+A profile reads the contexts it is given, and **modifies only the contexts listed as writable** in it: none by default. Creating, updating, moving, linking or deleting an object through `/api/v1` and `/api/v2` needs write access on every object the request loads; the admin profile may modify everything.
+
+- A request is a write unless it is a `GET` or a route listed in `src/security/writeAccess.ts` (`READ_ONLY_ROUTES`, the `POST` routes that only read). A new `POST` route is therefore refused to a read-only profile until it is listed there.
+- Profiles: `writableContextIds` (create and update) and `unauthorizeWriteContextIds` (update). Each context in a profile answer carries `writable: true|false`.
+
+**When deploying**, give the write access back to the profiles that create or change objects, otherwise they get `401` on every write:
+
+```bash
+npm run grant:write-access                                              # shows each profile: what it reads, what it modifies
+npm run grant:write-access -- --profile "Technicien" --contexts "Tickets"           # what it would change
+npm run grant:write-access -- --profile "Technicien" --contexts "Tickets" --apply
+npm run grant:write-access -- --all-profiles --contexts all --apply                 # every profile keeps the behavior it had before
+```
+
 ## Running the api bos config
 
 ```bash

@@ -58,6 +58,8 @@ class AppProfileService {
             obj.apps = await this.authorizeProfileToAccessApps(profileNode, appProfile.appsIds);
         if (appProfile.contextIds)
             obj.contexts = await this.authorizeProfileToAccessContext(profileNode, appProfile.contextIds);
+        if (appProfile.writableContextIds)
+            await this.authorizeProfileToWriteContext(profileNode, appProfile.writableContextIds);
         await this.context.addChildInContext(profileNode, constant_1.CONTEXT_TO_USER_PROFILE_RELATION_NAME, constant_1.PTR_LST_TYPE, this.context);
         return obj;
     }
@@ -188,6 +190,7 @@ class AppProfileService {
         const profile = appProfile instanceof spinal_env_viewer_graph_service_1.SpinalNode ? appProfile : await this._getAppProfileNode(appProfile);
         return {
             contexts: await this.getAuthorizedContexts(profile, digitalTwinId),
+            writableContextIds: await authorization_service_1.authorizationInstance.getWritableContextIds(profile, digitalTwinId),
             apis: await this.getAuthorizedApis(profile),
             apps: await this.getAuthorizedApps(profile),
         };
@@ -204,6 +207,18 @@ class AppProfileService {
      * @return {*}  {Promise<SpinalContext[]>}
      * @memberof AppProfileService
      */
+    async authorizeProfileToWriteContext(appProfile, contextIds, digitalTwinId = "") {
+        const profile = appProfile instanceof spinal_env_viewer_graph_service_1.SpinalNode ? appProfile : await this._getAppProfileNode(appProfile);
+        if (!profile)
+            throw new Error(`no profile Found for ${appProfile}`);
+        return authorization_service_1.authorizationInstance.authorizeProfileToWriteContext(profile, digitalTwinId, contextIds);
+    }
+    async unauthorizeProfileToWriteContext(appProfile, contextIds, digitalTwinId = "") {
+        const profile = appProfile instanceof spinal_env_viewer_graph_service_1.SpinalNode ? appProfile : await this._getAppProfileNode(appProfile);
+        if (!profile)
+            throw new Error(`no profile Found for ${appProfile}`);
+        return authorization_service_1.authorizationInstance.unauthorizeProfileToWriteContext(profile, digitalTwinId, contextIds);
+    }
     async unauthorizeProfileToAccessContext(appProfile, contextIds, digitalTwinId = "") {
         const profile = appProfile instanceof spinal_env_viewer_graph_service_1.SpinalNode ? appProfile : await this._getAppProfileNode(appProfile);
         return authorization_service_1.authorizationInstance.unauthorizeProfileToAccessContext(profile, digitalTwinId, contextIds);
@@ -338,7 +353,10 @@ class AppProfileService {
             return false;
         });
     }
-    _unauthorizeAll(profile, data) {
+    async _unauthorizeAll(profile, data) {
+        // before the contexts themselves: both change the same profile node
+        if (data.unauthorizeWriteContextIds)
+            await this.unauthorizeProfileToWriteContext(profile, data.unauthorizeWriteContextIds);
         const unauthorizePromises = [];
         if (data.unauthorizeApisIds)
             unauthorizePromises.push(this.unauthorizeProfileToAccessApis(profile, data.unauthorizeApisIds));
@@ -354,6 +372,8 @@ class AppProfileService {
         authorizePromises.push(this.authorizeProfileToAccessApps(profile, data.appsIds || []));
         authorizePromises.push(this.authorizeProfileToAccessContext(profile, data.contextIds || []));
         const [apis, apps, contexts] = await Promise.all(authorizePromises);
+        if (data.writableContextIds)
+            await this.authorizeProfileToWriteContext(profile, data.writableContextIds);
         return {
             apis,
             apps,

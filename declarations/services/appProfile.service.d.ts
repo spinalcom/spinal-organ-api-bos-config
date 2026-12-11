@@ -98,6 +98,8 @@ export declare class AppProfileService {
      * @return {*}  {Promise<SpinalContext[]>}
      * @memberof AppProfileService
      */
+    authorizeProfileToWriteContext(appProfile: string | SpinalNode, contextIds: string | string[], digitalTwinId?: string): Promise<SpinalContext[]>;
+    unauthorizeProfileToWriteContext(appProfile: string | SpinalNode, contextIds: string | string[], digitalTwinId?: string): Promise<string[]>;
     unauthorizeProfileToAccessContext(appProfile: string | SpinalNode, contextIds: string | string[], digitalTwinId?: string): Promise<SpinalContext[]>;
     /**
      * Unauthorizes an application profile from accessing specified apps.

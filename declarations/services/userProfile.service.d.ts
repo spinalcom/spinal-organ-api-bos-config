@@ -130,6 +130,8 @@ export declare class UserProfileService {
      * @param digitalTwinId - (Optional) The ID of the digital twin in which the contexts reside.
      * @returns A promise that resolves to an array of SpinalContext objects representing the affected contexts.
      */
+    authorizeProfileToWriteContext(userProfile: string | SpinalNode, contextIds: string | string[], digitalTwinId?: string): Promise<SpinalContext[]>;
+    unauthorizeProfileToWriteContext(userProfile: string | SpinalNode, contextIds: string | string[], digitalTwinId?: string): Promise<string[]>;
     unauthorizeProfileToAccessContext(userProfile: string | SpinalNode, contextIds: string | string[], digitalTwinId?: string): Promise<SpinalContext[]>;
     /**
      * Revokes a user profile's authorization to access one or more applications.

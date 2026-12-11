@@ -31,6 +31,13 @@ const { SpinalContext, SpinalGraph, SpinalGraphService, SpinalNode } = require("
 const { SpinalRelationPtrLst, SPINAL_RELATION_PTR_LST_TYPE } = require("spinal-model-graph");
 const relationChildrenRoute = require("spinal-organ-api-server/build/routes/nodes/relationChildrenNode");
 const { SpinalAPIMiddleware } = require("../src/middlewares/SpinalAPIMiddleware.ts");
+const { runWithAccess } = require("../src/security/writeAccess.ts");
+
+// these are reads (GET routes): served as the BOS serves a GET request. Writes: write-access.test.js
+const readTest = (name, ...rest) => {
+	const fn = rest.pop();
+	return test(name, ...rest, () => runWithAccess("read", fn));
+};
 
 const middleware = SpinalAPIMiddleware.getInstance();
 const PROFILE = "profile";
@@ -99,7 +106,7 @@ before(async () => {
 	middleware.setConnection({ load_ptr: (serverId, callback) => callback(onHubOnly.get(serverId)) });
 });
 
-test("GET /api/v1/relation/:id/children_node answers for a relation of a node the profile can read", async () => {
+readTest("GET /api/v1/relation/:id/children_node answers for a relation of a node the profile can read", async () => {
 	const handlers = {};
 	relationChildrenRoute(console, { get: (path, handler) => (handlers[path] = handler) }, middleware);
 	const res = fakeResponse();
@@ -111,22 +118,22 @@ test("GET /api/v1/relation/:id/children_node answers for a relation of a node th
 	assert.deepEqual(res.body.map((child) => child.name), ["Floor 1"]);
 });
 
-test("a relation of a node outside the profile's contexts is refused", async () => {
+readTest("a relation of a node outside the profile's contexts is refused", async () => {
 	await assert.rejects(middleware.load(inMemory(relationOf(hidden, "hasGeographicFloor")), PROFILE), { code: 401 });
 });
 
-test("the graph's relation to its contexts is refused: it would list every context", async () => {
+readTest("the graph's relation to its contexts is refused: it would list every context", async () => {
 	await assert.rejects(middleware.load(inMemory(relationOf(graph, "hasContext")), PROFILE), { code: 401 });
 });
 
-test("a relation the server has not loaded yet is checked the same way", { timeout: 2000 }, async () => {
+readTest("a relation the server has not loaded yet is checked the same way", { timeout: 2000 }, async () => {
 	const relation = relationOf(building, "hasGeographicFloor");
 
 	assert.equal(await middleware.load(onHub(relation), PROFILE), relation);
 	await assert.rejects(middleware.load(onHub(relationOf(hidden, "hasGeographicFloor")), PROFILE), { code: 401 });
 });
 
-test("an error while checking a model loaded from the hub reaches the caller", { timeout: 2000 }, async () => {
+readTest("an error while checking a model loaded from the hub reaches the caller", { timeout: 2000 }, async () => {
 	const relation = new SpinalRelationPtrLst(building, "broken");
 	relation.getParent = async () => {
 		throw new Error("parent not loadable");
@@ -135,7 +142,7 @@ test("an error while checking a model loaded from the hub reaches the caller", {
 	await assert.rejects(middleware.load(onHub(relation), PROFILE), /parent not loadable/);
 });
 
-test("nodes are checked as before", async () => {
+readTest("nodes are checked as before", async () => {
 	assert.equal(await middleware.load(inMemory(building), PROFILE), building);
 	assert.equal(SpinalGraphService.getRealNode(building.getId().get()), building);
 	await assert.rejects(middleware.load(inMemory(hidden), PROFILE), { code: 401 });

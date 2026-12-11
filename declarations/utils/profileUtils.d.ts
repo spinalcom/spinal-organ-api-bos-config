@@ -6,5 +6,6 @@ export declare function _formatAuthRes(data: IProfileRes): Promise<{
     apps: import("../interfaces").ISpinalApp[];
     apis: any[];
     contexts: any[];
+    writableContextIds: string[];
 }>;
 export declare function _getNodeListInfo(nodes?: SpinalNode[]): any[];

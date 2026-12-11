@@ -22,7 +22,7 @@
  * <http://resources.spinalcom.com/licenses.pdf>.
  */
 
-import { PTR_LST_TYPE, PROFILE_TO_AUTHORIZED_DIGITAL_TWIN_RELATION_NAME, PROFILE_TO_AUTHORIZED_APP, PROFILE_TO_AUTHORIZED_API, REF_TYPE, PROFILE_TO_AUTHORIZED_ADMIN_APP, PROFILE_TO_AUTHORIZED_SUB_APP, ADMIN_APP_TYPE } from "../constant";
+import { ADMIN_PROFILE_TYPE, PROFILE_WRITABLE_CONTEXTS_ATTRIBUTE, PTR_LST_TYPE, PROFILE_TO_AUTHORIZED_DIGITAL_TWIN_RELATION_NAME, PROFILE_TO_AUTHORIZED_APP, PROFILE_TO_AUTHORIZED_API, REF_TYPE, PROFILE_TO_AUTHORIZED_ADMIN_APP, PROFILE_TO_AUTHORIZED_SUB_APP, ADMIN_APP_TYPE } from "../constant";
 import { SpinalContext, SpinalGraph, SpinalNode } from "spinal-env-viewer-graph-service";
 import { Lst, Ptr } from "spinal-core-connectorjs_type";
 import { DigitalTwinService } from "./digitalTwin.service";
@@ -281,6 +281,8 @@ export default class AuthorizationService {
 			contexts.push(context);
 		}
 
+		// a context that can no longer be read can no longer be modified either
+		this._removeWritableContextIds(node, [...contextIds, ...contexts.map((context) => context.getId().get())]);
 		return contexts;
 
 		// return contextIds.reduce(async (prom, contextId) => {
@@ -447,6 +449,81 @@ export default class AuthorizationService {
 			});
 			return Promise.resolve(ref);
 		}
+	}
+
+	/////////////////////////////////////////////
+	//     WRITE ACCESS (audit 7.1.4.2)
+	/////////////////////////////////////////////
+
+	/**
+	 * Lets the profile modify the objects of these contexts. Writing implies reading: the contexts
+	 * are also made readable. The ids are kept on the profile's digital twin node as one JSON string.
+	 */
+	public async authorizeProfileToWriteContext(profile: SpinalNode, digitalTwinId: string, contextIds: string | string[]): Promise<SpinalContext[]> {
+		if (!Array.isArray(contextIds)) contextIds = [contextIds];
+		const contexts = await this.authorizeProfileToAccessContext(profile, digitalTwinId, contextIds);
+		if (contexts.length === 0) return contexts;
+
+		const node = await this.getAuthorizedDigitalTwinNode(profile, digitalTwinId, true);
+		if (!node) throw `No digitalTwin found for ${digitalTwinId}`;
+		const ids = new Set(this._readWritableContextIds(node));
+		for (const context of contexts) ids.add(context.getId().get());
+		this._writeWritableContextIds(node, [...ids]);
+		return contexts;
+	}
+
+	/** the contexts stay readable, they can no longer be modified */
+	public async unauthorizeProfileToWriteContext(profile: SpinalNode, digitalTwinId: string, contextIds: string | string[]): Promise<string[]> {
+		if (!Array.isArray(contextIds)) contextIds = [contextIds];
+		const node = await this.getAuthorizedDigitalTwinNode(profile, digitalTwinId);
+		if (!node) return [];
+		const contextIdsToRemove = [...contextIds];
+		for (const contextId of contextIds) {
+			const context = await DigitalTwinService.getInstance().findContextInDigitalTwin(digitalTwinId || ((await this._getActualDigitalTwinId()) as string), contextId).catch(() => undefined);
+			if (context) contextIdsToRemove.push(context.getId().get());
+		}
+		this._removeWritableContextIds(node, contextIdsToRemove);
+		return this._readWritableContextIds(node);
+	}
+
+	/** ids of the contexts the profile may modify; the admin profile may modify all of them */
+	public async getWritableContextIds(profile: SpinalNode, digitalTwinId?: string): Promise<string[]> {
+		if (profile.getType().get() === ADMIN_PROFILE_TYPE) {
+			const contexts = await this.getAuthorizedContexts(profile, digitalTwinId as string);
+			return contexts.map((context) => context.getId().get());
+		}
+		const node = await this.getAuthorizedDigitalTwinNode(profile, digitalTwinId);
+		if (!node) return [];
+		// only the contexts that are still readable
+		const readable = new Set((await this.getAuthorizedContexts(profile, digitalTwinId as string)).map((context) => context.getId().get()));
+		return this._readWritableContextIds(node).filter((id) => readable.has(id));
+	}
+
+	private _readWritableContextIds(digitalTwinNode: SpinalNode): string[] {
+		const value = digitalTwinNode.info[PROFILE_WRITABLE_CONTEXTS_ATTRIBUTE]?.get?.();
+		if (typeof value !== "string") return [];
+		try {
+			const ids = JSON.parse(value);
+			return Array.isArray(ids) ? ids.filter((id) => typeof id === "string") : [];
+		} catch (error) {
+			return [];
+		}
+	}
+
+	private _writeWritableContextIds(digitalTwinNode: SpinalNode, ids: string[]): void {
+		// one string, not a list of models: nothing in it can be lost by the hub
+		const value = JSON.stringify([...new Set(ids)]);
+		const attribute = digitalTwinNode.info[PROFILE_WRITABLE_CONTEXTS_ATTRIBUTE];
+		if (attribute) attribute.set(value);
+		else digitalTwinNode.info.add_attr({ [PROFILE_WRITABLE_CONTEXTS_ATTRIBUTE]: value });
+	}
+
+	private _removeWritableContextIds(digitalTwinNode: SpinalNode, contextIds: string[]): void {
+		const current = this._readWritableContextIds(digitalTwinNode);
+		if (current.length === 0) return;
+		const toRemove = new Set(contextIds);
+		const kept = current.filter((id) => !toRemove.has(id));
+		if (kept.length !== current.length) this._writeWritableContextIds(digitalTwinNode, kept);
 	}
 
 	private _getRealNode(refNode: SpinalNode): Promise<SpinalNode> {

@@ -1,6 +1,7 @@
 import { FileSystem, Model } from "spinal-core-connectorjs";
 import { SpinalGraph, SpinalNode } from "spinal-env-viewer-graph-service";
 import { IConfig, ISpinalAPIMiddleware } from "spinal-organ-api-server";
+import { AccessMode } from "../security/writeAccess";
 import { Request, Response, NextFunction } from "express";
 export default class SpinalAPIMiddleware implements ISpinalAPIMiddleware {
     config: IConfig;
@@ -16,13 +17,21 @@ export default class SpinalAPIMiddleware implements ISpinalAPIMiddleware {
     getGraph(): Promise<SpinalGraph<any>>;
     getProfileGraph(profileId: string): Promise<SpinalGraph>;
     addProfileToMap(profileId: string, graph: SpinalGraph): void;
-    load<T extends Model>(server_id: number, profileId: string): Promise<T>;
+    /**
+     * Loads an object for the profile. In a write request (see security/writeAccess) the object must
+     * be in a context the profile may modify, not only read (audit 7.1.4.2).
+     */
+    load<T extends Model>(server_id: number, profileId: string, mode?: AccessMode): Promise<T>;
     loadPtr<T extends Model>(ptr: spinal.File<T> | spinal.Ptr<T> | spinal.Pbr<T>): Promise<T>;
     private _geneGraph;
     setGraph(actualDigitalTwin?: SpinalNode): Promise<SpinalGraph<any>>;
     private _loadNewGraph;
     private _loadwithConnect;
     private _nodeIsBelongUserContext;
+    /** the profile's contexts it may modify; all of them for the admin profile */
+    private _getWritableContexts;
+    private _isAdminProfile;
+    private _getProfileNode;
     private _getProfileContexts;
     checkMonitoringToken(req: Request, res: Response, next: NextFunction): void | Response<any, Record<string, any>>;
 }

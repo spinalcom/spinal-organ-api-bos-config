@@ -70,6 +70,8 @@ class UserProfileService {
         }
         if (userProfile.contextIds)
             obj.contexts = await this.authorizeProfileToAccessContext(profileNode, userProfile.contextIds);
+        if (userProfile.writableContextIds)
+            await this.authorizeProfileToWriteContext(profileNode, userProfile.writableContextIds);
         await this.context.addChildInContext(profileNode, constant_1.CONTEXT_TO_USER_PROFILE_RELATION_NAME, constant_1.PTR_LST_TYPE, this.context);
         return obj;
     }
@@ -117,6 +119,8 @@ class UserProfileService {
             await this.unauthorizeProfileToAccessApps(profileNode, userProfile.unauthorizeAppsIds);
         if (userProfile.unauthorizeContextIds)
             await this.unauthorizeProfileToAccessContext(profileNode, userProfile.unauthorizeContextIds);
+        if (userProfile.unauthorizeWriteContextIds)
+            await this.unauthorizeProfileToWriteContext(profileNode, userProfile.unauthorizeWriteContextIds);
         if (userProfile.apisIds)
             await this.authorizeProfileToAccessApis(profileNode, userProfile.apisIds);
         if (userProfile.appsIds) {
@@ -126,6 +130,8 @@ class UserProfileService {
         }
         if (userProfile.contextIds)
             await this.authorizeProfileToAccessContext(profileNode, userProfile.contextIds);
+        if (userProfile.writableContextIds)
+            await this.authorizeProfileToWriteContext(profileNode, userProfile.writableContextIds);
         return this.getUserProfile(profileNode);
     }
     /**
@@ -257,6 +263,7 @@ class UserProfileService {
             return undefined;
         const res = {
             contexts: await this.getAuthorizedContexts(profile, digitalTwinId),
+            writableContextIds: await authorization_service_1.authorizationInstance.getWritableContextIds(profile, digitalTwinId),
             apis: await this.getAuthorizedApis(profile),
             apps: await this.getAuthorizedApps(profile),
             subApps: await this.getAuthorizedSubApps(profile),
@@ -278,6 +285,18 @@ class UserProfileService {
      * @param digitalTwinId - (Optional) The ID of the digital twin in which the contexts reside.
      * @returns A promise that resolves to an array of SpinalContext objects representing the affected contexts.
      */
+    async authorizeProfileToWriteContext(userProfile, contextIds, digitalTwinId) {
+        const profile = userProfile instanceof spinal_env_viewer_graph_service_1.SpinalNode ? userProfile : await this._getUserProfileNode(userProfile);
+        if (!profile)
+            throw new Error(`no profile Found for ${userProfile}`);
+        return authorization_service_1.authorizationInstance.authorizeProfileToWriteContext(profile, digitalTwinId, contextIds);
+    }
+    async unauthorizeProfileToWriteContext(userProfile, contextIds, digitalTwinId) {
+        const profile = userProfile instanceof spinal_env_viewer_graph_service_1.SpinalNode ? userProfile : await this._getUserProfileNode(userProfile);
+        if (!profile)
+            throw new Error(`no profile Found for ${userProfile}`);
+        return authorization_service_1.authorizationInstance.unauthorizeProfileToWriteContext(profile, digitalTwinId, contextIds);
+    }
     async unauthorizeProfileToAccessContext(userProfile, contextIds, digitalTwinId) {
         const profile = userProfile instanceof spinal_env_viewer_graph_service_1.SpinalNode ? userProfile : await this._getUserProfileNode(userProfile);
         if (!profile)

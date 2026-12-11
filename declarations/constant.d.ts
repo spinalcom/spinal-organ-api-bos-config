@@ -78,6 +78,7 @@ export declare const TOKEN_TYPE = "token";
 export declare const BUILDING_API_GROUP_TYPE = "BuildingApis";
 export declare const PORTOFOLIO_API_GROUP_TYPE = "PortofolioApis";
 export declare const ADMIN_PROFILE_TYPE = "AdminProfile";
+export declare const PROFILE_WRITABLE_CONTEXTS_ATTRIBUTE = "writableContextIds";
 export declare const CONTEXT_TO_APPS_GROUP = "hasAppsGroups";
 export declare const CONTEXT_TO_USER_PROFILE_RELATION_NAME = "hasUserProfile";
 export declare const CONTEXT_TO_APP_PROFILE_RELATION_NAME = "hasAppProfile";

@@ -45,6 +45,7 @@ const swaggerUi = require("swagger-ui-express");
 const tsoa_1 = require("tsoa");
 const AuthError_1 = require("../security/AuthError");
 const authentication_1 = require("../security/authentication");
+const writeAccess_1 = require("../security/writeAccess");
 const swaggerJSON = require("../swagger/swagger.json");
 const bodyParser = require("body-parser");
 const docsAuth_1 = require("../security/docsAuth");
@@ -318,7 +319,10 @@ async function authenticateMiddleware(req, res, next) {
             return res.status(401).json({ error: `Unauthorized` });
         err = error;
     }
-    next(err);
+    if (err)
+        return next(err);
+    // the route runs knowing whether it is a read or a write (audit 7.1.4.2)
+    (0, writeAccess_1.runWithAccess)((0, writeAccess_1.getAccessMode)(req.method, req.originalUrl || req.url), () => next());
 }
 function authenticateRequest(app) {
     app.all(/\/api\/v1\/*/, authenticateMiddleware);

@@ -37,7 +37,12 @@ async function _formatAuthRes(data) {
     return {
         apps: await services_1.AppService.getInstance().formatAppsAndAddSubApps(data.apps, data.subApps),
         apis: _getNodeListInfo(data.apis),
-        contexts: _getNodeListInfo(data.contexts),
+        contexts: _getNodeListInfo(data.contexts).map((context) => ({
+            ...context,
+            // audit 7.1.4.2: a readable context is not writable unless the profile says so
+            writable: (data.writableContextIds || []).includes(context.id),
+        })),
+        writableContextIds: data.writableContextIds || [],
         ...(data.adminApps && { adminApps: _getNodeListInfo(data.adminApps) }),
     };
 }

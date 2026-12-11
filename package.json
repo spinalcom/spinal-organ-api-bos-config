@@ -17,6 +17,7 @@
     "swagger": "tsoa spec && tsoa routes",
     "setup:env": "node scripts/setup-env.mjs",
     "check:env": "node scripts/setup-env.mjs --check",
+    "grant:write-access": "node dist/scripts/grantWriteAccess.js",
     "test:env": "node --test test/setup-env.test.mjs test/env-check.test.js",
     "test:auth": "node --test test/api-auth.test.js",
     "test:docs-auth": "node --test test/docs-auth.test.js",
@@ -25,6 +26,7 @@
     "test:admin-access": "node --test test/admin-app-access.test.js",
     "test:admin-lockout": "node --test test/admin-lockout.test.js",
     "test:relation-access": "node --test test/relation-access.test.js",
+    "test:write-access": "node --test test/write-access.test.js",
     "test:password-change": "node --test test/password-change-and-url-token.test.js"
   },
   "dependencies": {

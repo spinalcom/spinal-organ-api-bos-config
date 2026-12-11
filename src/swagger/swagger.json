@@ -190,6 +190,13 @@
 						},
 						"type": "array"
 					},
+					"writableContextIds": {
+						"items": {
+							"type": "string"
+						},
+						"type": "array",
+						"description": "contexts the profile may modify (create, update, move, link, delete); each one is also readable. None by default (audit 7.1.4.2)"
+					},
 					"name": {
 						"type": "string"
 					}
@@ -226,6 +233,13 @@
 						},
 						"type": "array"
 					},
+					"writableContextIds": {
+						"items": {
+							"type": "string"
+						},
+						"type": "array",
+						"description": "contexts the profile may modify (create, update, move, link, delete); each one is also readable. None by default (audit 7.1.4.2)"
+					},
 					"name": {
 						"type": "string"
 					},
@@ -252,6 +266,13 @@
 							"type": "string"
 						},
 						"type": "array"
+					},
+					"unauthorizeWriteContextIds": {
+						"items": {
+							"type": "string"
+						},
+						"type": "array",
+						"description": "contexts that stay readable but can no longer be modified"
 					}
 				},
 				"type": "object",

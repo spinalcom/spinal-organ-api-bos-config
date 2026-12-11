@@ -128,6 +128,8 @@ export const TOKEN_TYPE = 'token';
 export const BUILDING_API_GROUP_TYPE = 'BuildingApis';
 export const PORTOFOLIO_API_GROUP_TYPE = 'PortofolioApis';
 export const ADMIN_PROFILE_TYPE = 'AdminProfile';
+// attribute of a profile's digital twin node: JSON array of the ids of the contexts it may modify
+export const PROFILE_WRITABLE_CONTEXTS_ATTRIBUTE = 'writableContextIds';
 
 ////////////////////////////////////
 //          RelationName          //
