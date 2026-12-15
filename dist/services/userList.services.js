@@ -196,7 +196,10 @@ class UserListService {
     //                  ADMIN                  //
     /////////////////////////////////////////////
     /**
-     * Creates an admin user if one does not already exist.
+     * Creates the admin user if none exists yet, named `admin-` and a random suffix.
+     *
+     * Its name is written to ADMIN_USERNAME_FILE and logged at each start, so it can always be
+     * found again; an existing admin (such as the former `admin`) is kept.
      *
      * A cryptographically random password is generated and written once, readable by the
      * owner only, to ADMIN_INITIAL_PASSWORD_FILE. The file is deleted when the password changes.
@@ -204,18 +207,23 @@ class UserListService {
      *
      * @returns A promise that resolves to the created SpinalNode, or undefined if the user already exists.
      */
-    async createAdminUser() {
-        const userName = constant_1.ADMIN_USERNAME;
-        const userExist = await this.getAdminUser(userName);
-        if (userExist)
+    async createAdminUser(files = { userName: initialAdminPassword_1.ADMIN_USERNAME_FILE, initialPassword: initialAdminPassword_1.ADMIN_INITIAL_PASSWORD_FILE }) {
+        const admins = await this.context.getChildren(constant_1.CONTEXT_TO_ADMIN_USER_RELATION);
+        if (admins.length > 0) {
+            const names = admins.map((admin) => admin.info.userName.get());
+            (0, initialAdminPassword_1.writeAdminUserName)(names, files.userName);
+            console.log(`Admin user: ${names.join(", ")} (also in ${files.userName})`);
             return;
+        }
+        const userName = (0, initialAdminPassword_1.generateAdminUserName)();
         const password = (0, initialAdminPassword_1.generateInitialAdminPassword)();
         const isAdmin = true;
         const userInfoFormatted = { name: userName, userName, type: constant_1.USER_TYPES.ADMIN, userType: constant_1.USER_TYPES.ADMIN };
         const element = new spinal_core_connectorjs_type_1.Model({ userName, password: await (0, UserAuthUtils_1._hashPassword)(password) });
         const result = await (0, UserAuthUtils_1._addUserToContext)(this.context, userInfoFormatted, element, isAdmin);
-        (0, initialAdminPassword_1.writeInitialAdminPassword)(password);
-        console.log(`Admin "${userName}" created; its initial password is in ${initialAdminPassword_1.ADMIN_INITIAL_PASSWORD_FILE}`);
+        (0, initialAdminPassword_1.writeAdminUserName)(userName, files.userName);
+        (0, initialAdminPassword_1.writeInitialAdminPassword)(userName, password, files.initialPassword);
+        console.log(`Admin "${userName}" created; its name is in ${files.userName}, its initial password in ${files.initialPassword}`);
         return result;
     }
     async updateAdminUserPassword(data) {

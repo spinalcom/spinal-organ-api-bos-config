@@ -1,11 +1,13 @@
 "use strict";
 Object.defineProperty(exports, "__esModule", { value: true });
 exports.DOCS_AUTH_COOKIE_NAME = exports.AUTH_COOKIE_NAME = void 0;
+exports.readCookies = readCookies;
 exports.readCookie = readCookie;
 exports.getSessionToken = getSessionToken;
 exports.getBrowserAuthToken = getBrowserAuthToken;
 exports.setSessionCookie = setSessionCookie;
 exports.clearSessionCookie = clearSessionCookie;
+exports.removeDuplicateSessionCookie = removeDuplicateSessionCookie;
 exports.allowedBrowserOrigins = allowedBrowserOrigins;
 exports.isAllowedBrowserOrigin = isAllowedBrowserOrigin;
 exports.sessionCsrfProtection = sessionCsrfProtection;
@@ -35,18 +37,29 @@ function cookieOptions(req, expiresAt) {
         ...(process.env.AUTH_COOKIE_DOMAIN ? { domain: process.env.AUTH_COOKIE_DOMAIN } : {}),
     };
 }
-function readCookie(req, name) {
+/** every value sent under this name, oldest first (the browser orders same-path cookies by creation) */
+function readCookies(req, name) {
+    const values = [];
     for (const part of String(req.headers.cookie || "").split(";")) {
         const index = part.indexOf("=");
         if (index === -1 || part.slice(0, index).trim() !== name)
             continue;
         try {
-            return decodeURIComponent(part.slice(index + 1).trim());
+            values.push(decodeURIComponent(part.slice(index + 1).trim()));
         }
         catch (_error) {
-            return undefined;
+            // a malformed value is ignored
         }
     }
+    return values;
+}
+/**
+ * The newest value of the cookie. The same name can be sent twice, after AUTH_COOKIE_DOMAIN
+ * changed: the cookie of the former setting (oldest, sent first) must not hide the current one.
+ */
+function readCookie(req, name) {
+    const values = readCookies(req, name);
+    return values[values.length - 1];
 }
 function getSessionToken(req) {
     return readCookie(req, exports.AUTH_COOKIE_NAME);
@@ -54,7 +67,15 @@ function getSessionToken(req) {
 function getBrowserAuthToken(req) {
     return getSessionToken(req) || readCookie(req, exports.DOCS_AUTH_COOKIE_NAME);
 }
+/** with AUTH_COOKIE_DOMAIN, the cookie left without domain by a former setting is removed */
+function clearHostOnlySessionCookie(req, res) {
+    const options = cookieOptions(req);
+    if (!options.domain)
+        return;
+    res.clearCookie(exports.AUTH_COOKIE_NAME, { path: options.path, httpOnly: true, secure: options.secure, sameSite: options.sameSite });
+}
 function setSessionCookie(req, res, token, expiresAt) {
+    clearHostOnlySessionCookie(req, res);
     res.cookie(exports.AUTH_COOKIE_NAME, token, cookieOptions(req, expiresAt));
     // Profile identity is always derived server-side from the validated token.
     res.clearCookie(LEGACY_PROFILE_COOKIE_NAME, { path: "/" });
@@ -68,7 +89,14 @@ function clearSessionCookie(req, res) {
         secure: options.secure,
         sameSite: options.sameSite,
     });
+    clearHostOnlySessionCookie(req, res);
     res.clearCookie(LEGACY_PROFILE_COOKIE_NAME, { path: "/" });
+}
+/** a session cookie sent twice (former and current AUTH_COOKIE_DOMAIN): the former one is removed */
+function removeDuplicateSessionCookie(req, res, next) {
+    if (readCookies(req, exports.AUTH_COOKIE_NAME).length > 1)
+        clearHostOnlySessionCookie(req, res);
+    next();
 }
 function allowedBrowserOrigins() {
     return String(process.env.CORS_ALLOWED_ORIGINS || "")

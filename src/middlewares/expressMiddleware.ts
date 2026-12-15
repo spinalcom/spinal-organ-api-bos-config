@@ -38,7 +38,7 @@ import { IDocsLogin, useDocsAuth } from "../security/docsAuth";
 import { AuthentificationService, TokenService, UserListService } from "../services";
 import { AdminProfileService } from "../services/adminProfile.service";
 import SpinalRedisMiddleware from "./SpinalRedisMiddleware";
-import { allowedBrowserOrigins, sessionCsrfProtection } from "../security/session";
+import { allowedBrowserOrigins, removeDuplicateSessionCookie, sessionCsrfProtection } from "../security/session";
 
 const adminRoutes = Object.keys(swaggerJSON.paths);
 
@@ -252,6 +252,7 @@ export function useApiMiddleWare(app: express.Express) {
 		if (isAuthCallback) return next();
 		return corsMiddleware(req, res, next);
 	});
+	app.use(removeDuplicateSessionCookie);
 	app.use(sessionCsrfProtection);
 
 	const bodyParserTicket = bodyParser.json({ limit: "500mb" });

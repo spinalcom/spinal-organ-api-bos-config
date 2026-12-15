@@ -75,3 +75,53 @@ test("the application cookie name can be configured per project", () => {
 	else process.env.AUTH_COOKIE_NAME = originalName;
 	delete require.cache[sessionPath];
 });
+
+test("after a change of AUTH_COOKIE_DOMAIN, the newest session cookie is read and the former one is removed", async () => {
+	const session = require("../dist/security/session.js");
+	const originalDomain = process.env.AUTH_COOKIE_DOMAIN;
+	process.env.AUTH_COOKIE_DOMAIN = "spinalcom.test";
+	try {
+		await withServer(
+			(app) => {
+				app.use(session.removeDuplicateSessionCookie);
+				app.get("/read", (req, res) => res.json({ token: session.readCookie(req, AUTH_COOKIE_NAME) }));
+				app.get("/login", (req, res) => {
+					session.setSessionCookie(req, res, "new-token", Math.floor(Date.now() / 1000) + 60);
+					res.sendStatus(204);
+				});
+				app.get("/logout", (req, res) => {
+					session.clearSessionCookie(req, res);
+					res.sendStatus(204);
+				});
+			},
+			async (url) => {
+				// the browser sends the former cookie (without domain, older) first
+				const duplicated = { cookie: `${AUTH_COOKIE_NAME}=former-token; ${AUTH_COOKIE_NAME}=new-token` };
+				const read = await fetch(`${url}/read`, { headers: duplicated });
+				assert.deepEqual(await read.json(), { token: "new-token" });
+				const cleanup = read.headers.getSetCookie();
+				assert.equal(cleanup.length, 1);
+				assert.match(cleanup[0], new RegExp(`^${AUTH_COOKIE_NAME}=;`));
+				assert.doesNotMatch(cleanup[0], /Domain=/i);
+
+				const single = await fetch(`${url}/read`, { headers: { cookie: `${AUTH_COOKIE_NAME}=new-token` } });
+				assert.equal(single.headers.getSetCookie().length, 0);
+
+				// login: the cookie without domain is removed, the one of the domain is set
+				const login = (await fetch(`${url}/login`)).headers.getSetCookie().filter((c) => c.startsWith(`${AUTH_COOKIE_NAME}=`));
+				assert.equal(login.length, 2);
+				assert.ok(login.some((c) => /^[^=]+=;/.test(c) && !/Domain=/i.test(c)));
+				assert.ok(login.some((c) => c.includes("new-token") && /Domain=spinalcom\.test/i.test(c)));
+
+				// logout: both are removed
+				const logout = (await fetch(`${url}/logout`)).headers.getSetCookie().filter((c) => c.startsWith(`${AUTH_COOKIE_NAME}=;`));
+				assert.equal(logout.length, 2);
+				assert.ok(logout.some((c) => /Domain=spinalcom\.test/i.test(c)));
+				assert.ok(logout.some((c) => !/Domain=/i.test(c)));
+			},
+		);
+	} finally {
+		if (originalDomain === undefined) delete process.env.AUTH_COOKIE_DOMAIN;
+		else process.env.AUTH_COOKIE_DOMAIN = originalDomain;
+	}
+});

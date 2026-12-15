@@ -254,6 +254,7 @@ function useApiMiddleWare(app) {
             return next();
         return corsMiddleware(req, res, next);
     });
+    app.use(session_1.removeDuplicateSessionCookie);
     app.use(session_1.sessionCsrfProtection);
     const bodyParserTicket = bodyParser.json({ limit: "500mb" });
     app.use((req, res, next) => {

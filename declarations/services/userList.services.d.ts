@@ -89,7 +89,10 @@ export declare class UserListService {
      */
     removeFavoriteApp(userId: string, userProfileId: string, appIds: string | string[]): Promise<SpinalNode[]>;
     /**
-     * Creates an admin user if one does not already exist.
+     * Creates the admin user if none exists yet, named `admin-` and a random suffix.
+     *
+     * Its name is written to ADMIN_USERNAME_FILE and logged at each start, so it can always be
+     * found again; an existing admin (such as the former `admin`) is kept.
      *
      * A cryptographically random password is generated and written once, readable by the
      * owner only, to ADMIN_INITIAL_PASSWORD_FILE. The file is deleted when the password changes.
@@ -97,7 +100,10 @@ export declare class UserListService {
      *
      * @returns A promise that resolves to the created SpinalNode, or undefined if the user already exists.
      */
-    createAdminUser(): Promise<SpinalNode | undefined>;
+    createAdminUser(files?: {
+        userName: string;
+        initialPassword: string;
+    }): Promise<SpinalNode | undefined>;
     updateAdminUserPassword(data: {
         username: string;
         oldPassword: string;
