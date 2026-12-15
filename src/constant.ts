@@ -40,7 +40,8 @@ export const CONFIG_FILE_MODEl_TYPE = 'SpinalBOSConfig';
 export const CONFIG_DEFAULT_NAME = 'BOSConfig';
 export const CONFIG_DEFAULT_DIRECTORY_PATH = '/__users__/admin/';
 
-export const ADMIN_USERNAME = 'admin';
+/** the administrator created at first start is named `admin-` followed by a random suffix, e.g. admin-k7m2qx */
+export const ADMIN_USERNAME_PREFIX = 'admin';
 export const ADMIN_USER_TYPE = 'admin';
 export const CONTEXT_TO_ADMIN_USER_RELATION = 'hasAdminUser';
 export const USER_TYPES = Object.freeze({

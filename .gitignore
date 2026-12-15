@@ -4,6 +4,7 @@
 node_modules
 .admin.log
 .admin-initial-password
+.admin-username
 startupRoutes.json
 cert
 snapshots

@@ -24,7 +24,7 @@
 
 import axios from "axios";
 import { SpinalContext, SpinalNode } from "spinal-env-viewer-graph-service";
-import { USER_LIST_CONTEXT_TYPE, USER_LIST_CONTEXT_NAME, ADMIN_USERNAME, PTR_LST_TYPE, CONTEXT_TO_ADMIN_USER_RELATION, HTTP_CODES, TOKEN_RELATION_NAME, CONTEXT_TO_USER_RELATION_NAME, USER_TYPES, USER_TO_FAVORITE_APP_RELATION } from "../constant";
+import { USER_LIST_CONTEXT_TYPE, USER_LIST_CONTEXT_NAME, PTR_LST_TYPE, CONTEXT_TO_ADMIN_USER_RELATION, HTTP_CODES, TOKEN_RELATION_NAME, CONTEXT_TO_USER_RELATION_NAME, USER_TYPES, USER_TO_FAVORITE_APP_RELATION } from "../constant";
 import { IUserCredential, IUserToken } from "../interfaces";
 import { configServiceInstance } from "./configFile.service";
 import { Model } from "spinal-core-connectorjs_type";
@@ -36,7 +36,7 @@ import { searchById } from "../utils/findNodeBySearchKey";
 import { _comparePassword, _addUserToContext, _getAuthPlateformInfo, _getUserInfo, _getUserProfileInfo, _hashPassword, getUserInfoByToken } from "../utils/UserAuthUtils";
 import { userInfo } from "os";
 import { OtherError } from "../security/AuthError";
-import { ADMIN_INITIAL_PASSWORD_FILE, generateInitialAdminPassword, removeInitialAdminPassword, writeInitialAdminPassword } from "../security/initialAdminPassword";
+import { ADMIN_INITIAL_PASSWORD_FILE, ADMIN_USERNAME_FILE, generateAdminUserName, generateInitialAdminPassword, removeInitialAdminPassword, writeAdminUserName, writeInitialAdminPassword } from "../security/initialAdminPassword";
 
 export { ADMIN_INITIAL_PASSWORD_FILE } from "../security/initialAdminPassword";
 
@@ -212,7 +212,10 @@ export class UserListService {
 	/////////////////////////////////////////////
 
 	/**
-	 * Creates an admin user if one does not already exist.
+	 * Creates the admin user if none exists yet, named `admin-` and a random suffix.
+	 *
+	 * Its name is written to ADMIN_USERNAME_FILE and logged at each start, so it can always be
+	 * found again; an existing admin (such as the former `admin`) is kept.
 	 *
 	 * A cryptographically random password is generated and written once, readable by the
 	 * owner only, to ADMIN_INITIAL_PASSWORD_FILE. The file is deleted when the password changes.
@@ -220,12 +223,16 @@ export class UserListService {
 	 *
 	 * @returns A promise that resolves to the created SpinalNode, or undefined if the user already exists.
 	 */
-	public async createAdminUser(): Promise<SpinalNode | undefined> {
-		const userName = ADMIN_USERNAME;
+	public async createAdminUser(files = { userName: ADMIN_USERNAME_FILE, initialPassword: ADMIN_INITIAL_PASSWORD_FILE }): Promise<SpinalNode | undefined> {
+		const admins = await this.context!.getChildren(CONTEXT_TO_ADMIN_USER_RELATION);
+		if (admins.length > 0) {
+			const names = admins.map((admin) => admin.info.userName.get());
+			writeAdminUserName(names, files.userName);
+			console.log(`Admin user: ${names.join(", ")} (also in ${files.userName})`);
+			return;
+		}
 
-		const userExist = await this.getAdminUser(userName);
-		if (userExist) return;
-
+		const userName = generateAdminUserName();
 		const password = generateInitialAdminPassword();
 
 		const isAdmin = true;
@@ -233,8 +240,9 @@ export class UserListService {
 		const element = new Model({ userName, password: await _hashPassword(password) });
 
 		const result = await _addUserToContext(this.context!, userInfoFormatted, element, isAdmin);
-		writeInitialAdminPassword(password);
-		console.log(`Admin "${userName}" created; its initial password is in ${ADMIN_INITIAL_PASSWORD_FILE}`);
+		writeAdminUserName(userName, files.userName);
+		writeInitialAdminPassword(userName, password, files.initialPassword);
+		console.log(`Admin "${userName}" created; its name is in ${files.userName}, its initial password in ${files.initialPassword}`);
 		return result;
 	}
 

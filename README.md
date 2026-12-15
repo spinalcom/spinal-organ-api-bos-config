@@ -80,9 +80,15 @@ pm2 save
 
 ## Premier démarrage
 
-1. **Mot de passe admin local** : à la création du compte `admin`, un mot de passe aléatoire est
-   écrit dans `.admin-initial-password` (lisible par le seul propriétaire, ignoré par Git).
-   Récupérez-le, connectez-vous, changez-le : le fichier est alors supprimé.
+1. **Compte admin local** : au premier démarrage, l'API crée un administrateur nommé `admin-`
+   suivi de 6 caractères aléatoires (par exemple `admin-k7m2qx`).
+   - Son **nom** est écrit dans `.admin-username` et rappelé dans les logs à chaque démarrage
+     (`Admin user: …`). Ce fichier est conservé ; s'il est supprimé, il est réécrit au démarrage
+     suivant à partir du graphe.
+   - Son **mot de passe** aléatoire est écrit avec le nom dans `.admin-initial-password`.
+     Récupérez-le, connectez-vous, changez-le : ce fichier est alors supprimé.
+   - Les deux fichiers ne sont lisibles que par le propriétaire et sont ignorés par Git. Un graphe
+     qui a déjà un administrateur (l'ancien `admin`) le garde : aucun nouveau n'est créé.
 2. **Clé de signature `BOS_TOKEN_SECRET`** : si elle est vide, l'API la génère au premier
    démarrage et l'écrit dans `.env`. **Sauvegardez-la hors du graphe** : sans elle, les données
    chiffrées du graphe sont perdues. Démarrez un seul processus pour cette étape.
@@ -107,7 +113,7 @@ pm2 save
 - [ ] `BOS_ALLOW_HTTP_LOOPBACK_AUTH=false`.
 - [ ] `LOG_BODY` désactivé, `HUB_LEGACY_GET_AUTH_ROUTES=false`, pas de `NODE_TLS_REJECT_UNAUTHORIZED=0`.
 - [ ] `BOS_TOKEN_SECRET` sauvegardée hors du graphe, identique pour tous les processus d'un même graphe.
-- [ ] Mot de passe `admin` changé (`.admin-initial-password` n'existe plus).
+- [ ] Nom de l'administrateur noté (`.admin-username`), son mot de passe changé (`.admin-initial-password` n'existe plus).
 - [ ] Profils : contextes modifiables attribués (`npm run grant:write-access`).
 
 ## Mise à jour d'une installation existante
