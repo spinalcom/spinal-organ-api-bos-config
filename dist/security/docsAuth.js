@@ -27,19 +27,18 @@ exports.SWAGGER_UI_ROUTES = exports.ADMIN_DOCS_ROUTES = exports.USER_DOCS_ROUTES
 exports.useDocsAuth = useDocsAuth;
 exports.safeNext = safeNext;
 const express = require("express");
-const session_1 = require("./session");
 /**
  * Login in front of the API documentation.
  *
  * A browser can't send an Authorization header when it opens a page, so the
- * token obtained at login is kept in an HttpOnly cookie. API calls made by
- * Swagger use that cookie directly, so the token is never injected into the
- * generated page or exposed to JavaScript.
+ * token obtained at login is kept in an HttpOnly cookie. The cookie is only
+ * read here : it does not authenticate the API routes, which still need
+ * their Bearer token.
  *
  * This file has no dependency on the services (they are given through
  * IDocsAuthDeps), so that it can be tested without a hub.
  */
-exports.DOCS_COOKIE_NAME = session_1.DOCS_AUTH_COOKIE_NAME;
+exports.DOCS_COOKIE_NAME = "bos_docs_token";
 exports.DOCS_LOGIN_PATH = "/docs/login";
 exports.DOCS_LOGOUT_PATH = "/docs/logout";
 exports.DOCS_DEFAULT_PAGE = "/spinalcom-api-docs";
@@ -101,7 +100,7 @@ function useDocsAuth(app, deps) {
     for (const route of exports.ADMIN_DOCS_ROUTES)
         app.use(route, docsGuard(deps, true, exports.SWAGGER_UI_ROUTES.includes(route)));
 }
-function docsGuard(deps, adminOnly, _isSwaggerUi) {
+function docsGuard(deps, adminOnly, isSwaggerUi) {
     return async (req, res, next) => {
         let profileId = null;
         let token;
@@ -125,8 +124,56 @@ function docsGuard(deps, adminOnly, _isSwaggerUi) {
         if (adminOnly && !isAdmin)
             return deny(req, res, 403);
         res.setHeader("Cache-Control", "private, no-cache");
+        if (isSwaggerUi && req.method === "GET")
+            authorizeSwaggerUi(res, token);
         next();
     };
+}
+/**
+ * Adds a script to the Swagger UI page, that fills its "Authorize" with the
+ * token of the login. The page is built by swagger-ui-express (for
+ * /spinalcom-api-docs, the one of spinal-organ-api-server), which sends it
+ * with res.send : the script is added there, to the html page only.
+ */
+function authorizeSwaggerUi(res, token) {
+    const send = res.send;
+    res.send = function (body) {
+        res.send = send;
+        const contentType = String(res.getHeader("Content-Type") ?? "text/html");
+        if (typeof body === "string" && contentType.includes("html") && body.includes("</body>")) {
+            // the page now holds the token : it must not be kept by the browser
+            res.setHeader("Cache-Control", "no-store");
+            body = body.replace("</body>", () => `${swaggerAuthorizeScript(token)}\n</body>`);
+        }
+        return send.call(res, body);
+    };
+}
+function swaggerAuthorizeScript(token) {
+    // "<" is escaped so that the token can't close the script tag
+    const value = JSON.stringify(token).replace(/</g, "\\u003c");
+    // the security schemes are only known once Swagger UI has read the spec
+    return `<script>
+(function () {
+	var token = ${value};
+	var tries = 0;
+	var timer = setInterval(function () {
+		tries += 1;
+		try {
+			var ui = window.ui;
+			var schemes = ui && ui.specSelectors.specJson().getIn(["components", "securitySchemes"]);
+			if (schemes && schemes.size) {
+				clearInterval(timer);
+				schemes.forEach(function (scheme, name) {
+					var isBearer = scheme.get("type") === "http" && String(scheme.get("scheme")).toLowerCase() === "bearer";
+					if (isBearer) ui.preauthorizeApiKey(name, token);
+				});
+				return;
+			}
+		} catch (error) {}
+		if (tries > 100) clearInterval(timer);
+	}, 100);
+})();
+</script>`;
 }
 function deny(req, res, status) {
     const isPage = req.method === "GET" && String(req.headers.accept ?? "").includes("text/html");

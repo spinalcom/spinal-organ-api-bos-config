@@ -4,7 +4,6 @@ import { IUserCredential, IUserInfo, IUserToken } from "../interfaces";
 export declare class UserListService {
     private static instance;
     context: SpinalContext | undefined;
-    private adminAuthenticationQueues;
     private constructor();
     static getInstance(): UserListService;
     init(): Promise<SpinalContext>;
@@ -124,11 +123,6 @@ export declare class UserListService {
         data: any | string;
         isAdmin: boolean;
     }>;
-    private _getPositiveIntegerEnv;
-    private _getModelNumber;
-    private _setModelNumber;
-    private _resetAdminLoginFailures;
-    private _serializeAdminAuthentication;
     /**
      * Authenticates a user via the external authentication platform.
      *
