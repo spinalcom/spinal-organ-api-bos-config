@@ -1,0 +1,39 @@
+{
+  "format": 1,
+  "kind": "server",
+  "node": "20",
+  "install": {
+    "mode": "auto",
+    "libraries": "lock"
+  },
+  "build": {
+    "mode": "npm"
+  },
+  "run": [
+    {
+      "name": "api",
+      "script": "dist/index.js",
+      "mode": "daemon",
+      "instances": 1,
+      "default": true
+    }
+  ],
+  "port": {
+    "env": "SERVER_PORT",
+    "prefix": "api",
+    "websocket": true
+  },
+  "env": {
+    "template": ".env copy",
+    "secrets": [
+      "USER_MDP"
+    ]
+  },
+  "ready": {
+    "port": true
+  },
+  "readyTimeout": 3600,
+  "needs": [
+    "spinalhub"
+  ]
+}
