@@ -22,6 +22,9 @@
  * with this file. If not, see
  * <http://resources.spinalcom.com/licenses.pdf>.
  */
+var __importDefault = (this && this.__importDefault) || function (mod) {
+    return (mod && mod.__esModule) ? mod : { "default": mod };
+};
 Object.defineProperty(exports, "__esModule", { value: true });
 exports.TokenService = exports.DEFAULT_ADMIN_TOKEN_TTL_MINUTES = void 0;
 exports.getAdminTokenTtlMinutes = getAdminTokenTtlMinutes;
@@ -33,10 +36,10 @@ const jwt = require("jsonwebtoken");
 const globalCache = require("global-cache");
 const cron = require("node-cron");
 const authentification_service_1 = require("./authentification.service");
-const axios_1 = require("axios");
+const axios_1 = __importDefault(require("axios"));
 const crypto_1 = require("crypto");
 const configFile_service_1 = require("./configFile.service");
-const SpinalRedisMiddleware_1 = require("../middlewares/SpinalRedisMiddleware");
+const SpinalRedisMiddleware_1 = __importDefault(require("../middlewares/SpinalRedisMiddleware"));
 const AuthError_1 = require("../security/AuthError");
 const bosKeys_1 = require("../security/bosKeys");
 const platformClientSecret_1 = require("../security/platformClientSecret");

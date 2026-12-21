@@ -34,13 +34,16 @@ var __metadata = (this && this.__metadata) || function (k, v) {
 var __param = (this && this.__param) || function (paramIndex, decorator) {
     return function (target, key) { decorator(target, key, paramIndex); }
 };
+var __importDefault = (this && this.__importDefault) || function (mod) {
+    return (mod && mod.__esModule) ? mod : { "default": mod };
+};
 Object.defineProperty(exports, "__esModule", { value: true });
 exports.HubSessionController = void 0;
 const tsoa_1 = require("tsoa");
 const express = require("express");
 const constant_1 = require("../constant");
 const authentication_1 = require("../security/authentication");
-const SpinalAPIMiddleware_1 = require("../middlewares/SpinalAPIMiddleware");
+const SpinalAPIMiddleware_1 = __importDefault(require("../middlewares/SpinalAPIMiddleware"));
 const hubSession_service_1 = require("../services/hubSession.service");
 const AuthError_1 = require("../security/AuthError");
 let HubSessionController = class HubSessionController extends tsoa_1.Controller {

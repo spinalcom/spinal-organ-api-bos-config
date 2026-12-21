@@ -44,7 +44,7 @@ import ConfigFile from "spinal-lib-organ-monitoring";
 // import { runStartupTask } from './bootstrap';
 import { AdminProfileService } from "./services/adminProfile.service";
 import { runPreloading } from "spinal-organ-api-server";
-import { injectAdminRoutesIntoApiDocs } from "./middlewares/expressMiddleware";
+import { finalErrorHandler, injectAdminRoutesIntoApiDocs } from "./middlewares/expressMiddleware";
 
 const preload_config = require("../preload_config");
 
@@ -86,6 +86,8 @@ configServiceInstance
 
     const server = initServer(app);
     const { io } = await runServerRest(server, app, spinalAPIMiddleware, spinalIOMiddleware, log_body);
+    // after the routes of spinal-organ-api-server, which runServerRest adds
+    app.use(finalErrorHandler);
 
     injectAdminRoutesIntoApiDocs(["/api/v1/auth"]);
 

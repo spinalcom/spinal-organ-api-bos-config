@@ -23,7 +23,7 @@
  */
 
 import { Controller, Get, Request, Route, Security, Tags } from "tsoa";
-import * as express from "express";
+import express = require("express");
 import { HTTP_CODES, SECURITY_MESSAGES, SECURITY_NAME } from "../constant";
 import { checkAndGetTokenInfo, getProfileId } from "../security/authentication";
 import SpinalAPIMiddleware from "../middlewares/SpinalAPIMiddleware";

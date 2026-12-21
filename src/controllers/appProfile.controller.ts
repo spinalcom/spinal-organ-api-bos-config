@@ -27,11 +27,11 @@ import { IProfile, IProfileAuthEdit, IProfileData } from "../interfaces";
 import { AppProfileService } from "../services";
 import { Route, Tags, Controller, Post, Get, Put, Delete, Body, Path, Security, Query, Request } from "tsoa";
 import { _formatProfile, _getNodeListInfo } from "../utils/profileUtils";
-import * as express from "express";
+import express = require("express");
 import { getProfileId, isAdminOrHasAccessToAdminApp } from "../security/authentication";
 import { AuthError } from "../security/AuthError";
 import { AdminProfileService } from "../services/adminProfile.service";
-import * as ADMIN_APPS from "../defaultApps/adminApps.json";
+import ADMIN_APPS = require("../defaultApps/adminApps.json");
 
 const serviceInstance = AppProfileService.getInstance();
 

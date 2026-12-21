@@ -1,5 +1,5 @@
 import { Controller } from "tsoa";
-import * as express from "express";
+import express = require("express");
 export declare class HubSessionController extends Controller {
     constructor();
     createSession(req: express.Request): Promise<{

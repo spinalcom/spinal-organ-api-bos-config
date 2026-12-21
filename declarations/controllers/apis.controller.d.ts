@@ -1,6 +1,6 @@
 import { Controller } from "tsoa";
 import { IApiRoute } from "../interfaces";
-import * as express from "express";
+import express = require("express");
 export declare class APIController extends Controller {
     constructor();
     createBosApiRoute(req: express.Request, data: IApiRoute): Promise<IApiRoute | {

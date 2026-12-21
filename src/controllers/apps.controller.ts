@@ -26,12 +26,12 @@ import { AppService, AppsType, UserListService, UserProfileService } from "../se
 import { Body, Controller, Delete, Get, Path, Post, Put, Route, Security, Tags, UploadedFile, Request } from "tsoa";
 import { BUILDING_SUB_APP_TYPE, HTTP_CODES, SECURITY_MESSAGES, SECURITY_NAME, SUB_APP_RELATION_NAME } from "../constant";
 import { ISpinalApp } from "../interfaces";
-import * as express from "express";
+import express = require("express");
 import { AuthError } from "../security/AuthError";
 import { checkAndGetTokenInfo, getProfileId, isAdminOrHasAccessToAdminApp } from "../security/authentication";
 import { ISubApp } from "../interfaces/ISubApp";
 import { searchById, searchByNameOrId } from "../utils/findNodeBySearchKey";
-import * as ADMIN_APPS from "../defaultApps/adminApps.json";
+import ADMIN_APPS = require("../defaultApps/adminApps.json");
 
 const appServiceInstance = AppService.getInstance();
 

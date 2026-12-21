@@ -24,11 +24,11 @@
 import { Route, Get, Controller, Tags, Path, Security, Request } from "tsoa";
 import { HTTP_CODES, SECURITY_MESSAGES, SECURITY_NAME } from "../constant";
 import { WebsocketLogsService } from "../services/webSocketLogs.service";
-import * as express from "express";
+import express = require("express");
 import { checkIfItIsAdmin, isAdminOrHasAccessToAdminApp } from "../security/authentication";
 import { AuthError } from "../security/AuthError";
 import { SpinalServiceLog } from "spinal-service-pubsub-logs";
-import * as ADMIN_APPS from "../defaultApps/adminApps.json";
+import ADMIN_APPS = require("../defaultApps/adminApps.json");
 
 @Route("/api/v1")
 @Tags("Websocket Logs")

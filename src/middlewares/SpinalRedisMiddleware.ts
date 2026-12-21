@@ -1,4 +1,4 @@
-import * as Redis from "redis";
+import Redis = require("redis");
 
 export default class SpinalRedisMiddleware {
 	private static _instance: SpinalRedisMiddleware;

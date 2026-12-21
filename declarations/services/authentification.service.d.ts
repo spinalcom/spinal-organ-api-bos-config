@@ -1,4 +1,5 @@
 import { IAdminCredential, IBosCredential, IUserCredential, IAppCredential, IUserToken, IOAuth2Credential, IApplicationToken } from "../interfaces";
+import axios from "axios";
 export declare class AuthentificationService {
     private static instance;
     private platformTokenRenewal?;
@@ -113,7 +114,7 @@ export declare class AuthentificationService {
      * @returns A promise resolving to the Axios response of the PUT request.
      * @throws Error if no admin is registered.
      */
-    sendBosInfoToAuth(): Promise<import("axios").AxiosResponse<any, string, {}, any>>;
+    sendBosInfoToAuth(): Promise<axios.AxiosResponse<any, string, {}, any>>;
     /**
      * Retrieves the admin credentials if they exist, or optionally creates them if they do not.
      *

@@ -22,11 +22,14 @@
  * with this file. If not, see
  * <http://resources.spinalcom.com/licenses.pdf>.
  */
+var __importDefault = (this && this.__importDefault) || function (mod) {
+    return (mod && mod.__esModule) ? mod : { "default": mod };
+};
 Object.defineProperty(exports, "__esModule", { value: true });
 exports.runStartupTask = runStartupTask;
 const fs = require("fs");
 const path = require("path");
-const axios_1 = require("axios");
+const axios_1 = __importDefault(require("axios"));
 async function runStartupTask() {
     const credentials = JSON.parse(fs.readFileSync(path.resolve(__dirname, '../.admin-initial-password'), 'utf8'));
     const url = `${process.env.SERVER_PROTOCOL}://localhost:${process.env.SERVER_PORT}`;

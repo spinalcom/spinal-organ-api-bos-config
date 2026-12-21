@@ -22,6 +22,9 @@
  * with this file. If not, see
  * <http://resources.spinalcom.com/licenses.pdf>.
  */
+var __importDefault = (this && this.__importDefault) || function (mod) {
+    return (mod && mod.__esModule) ? mod : { "default": mod };
+};
 Object.defineProperty(exports, "__esModule", { value: true });
 exports.useHubProxy = useHubProxy;
 exports.useHubGetRoutesWithSecrets = useHubGetRoutesWithSecrets;
@@ -33,6 +36,7 @@ exports.useApiMiddleWare = useApiMiddleWare;
 exports.preventActiveFileExecution = preventActiveFileExecution;
 exports.enforceSafeFileDownload = enforceSafeFileDownload;
 exports.errorHandler = errorHandler;
+exports.finalErrorHandler = finalErrorHandler;
 exports._formatValidationError = _formatValidationError;
 exports.authenticateMiddleware = authenticateMiddleware;
 exports.authenticateRequest = authenticateRequest;
@@ -51,7 +55,7 @@ const bodyParser = require("body-parser");
 const docsAuth_1 = require("../security/docsAuth");
 const services_1 = require("../services");
 const adminProfile_service_1 = require("../services/adminProfile.service");
-const SpinalRedisMiddleware_1 = require("./SpinalRedisMiddleware");
+const SpinalRedisMiddleware_1 = __importDefault(require("./SpinalRedisMiddleware"));
 const session_1 = require("../security/session");
 const adminRoutes = Object.keys(swaggerJSON.paths);
 const swaggerOption = {
@@ -177,8 +181,8 @@ function initSwagger(app) {
     // app.use("/admin_docs", swaggerUi.serve, async (req, res) => {
     // return res.send(swaggerUi.generateHTML(await import("../swagger/swagger.json"), swaggerOption))
     // });
-    app.use("/admin_docs", swaggerUi.serve, async (req, res, next) => {
-        return swaggerUi.setup(await Promise.resolve().then(() => require("../swagger/swagger.json")), swaggerOption)(req, res, next);
+    app.use("/admin_docs", swaggerUi.serve, (req, res, next) => {
+        return swaggerUi.setup(swaggerJSON, swaggerOption)(req, res, next);
     });
 }
 /**
@@ -264,6 +268,13 @@ function useApiMiddleWare(app) {
     });
     // app.use(express.json());
     app.use(bodyParser.urlencoded({ extended: true }));
+    // body-parser 2 leaves req.body undefined when nothing was parsed (no body, another
+    // content type); the routes were written for the {} of body-parser 1
+    app.use((req, _res, next) => {
+        if (req.body === undefined)
+            req.body = {};
+        next();
+    });
 }
 /**
  * Uploaded documents must never be rendered as active browser content. This
@@ -299,6 +310,19 @@ function errorHandler(err, req, res, next) {
         });
     }
     next();
+}
+/**
+ * Last error handler, after the routes of spinal-organ-api-server (call it after
+ * runServerRest). Express 5 hands the rejections of async routes to the error
+ * handlers: one that comes after the route already answered (a route answering
+ * twice) is only logged, the others get the answer of errorHandler.
+ */
+function finalErrorHandler(err, req, res, next) {
+    if (res.headersSent) {
+        console.error(`error after the answer to ${req.method} ${req.originalUrl}:`, err?.message ?? err);
+        return;
+    }
+    return errorHandler(err, req, res, next);
 }
 function _formatValidationError(err) {
     err;

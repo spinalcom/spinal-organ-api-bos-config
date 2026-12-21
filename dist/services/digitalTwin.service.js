@@ -22,6 +22,9 @@
  * with this file. If not, see
  * <http://resources.spinalcom.com/licenses.pdf>.
  */
+var __importDefault = (this && this.__importDefault) || function (mod) {
+    return (mod && mod.__esModule) ? mod : { "default": mod };
+};
 Object.defineProperty(exports, "__esModule", { value: true });
 exports.DigitalTwinService = void 0;
 const spinal_env_viewer_graph_service_1 = require("spinal-env-viewer-graph-service");
@@ -30,7 +33,7 @@ const spinal_core_connectorjs_type_1 = require("spinal-core-connectorjs_type");
 const path = require("path");
 const constant_1 = require("../constant");
 const adminProfile_service_1 = require("./adminProfile.service");
-const SpinalAPIMiddleware_1 = require("../middlewares/SpinalAPIMiddleware");
+const SpinalAPIMiddleware_1 = __importDefault(require("../middlewares/SpinalAPIMiddleware"));
 class DigitalTwinService {
     static instance;
     _actualDigitalTwin;

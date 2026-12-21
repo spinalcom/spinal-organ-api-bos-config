@@ -28,9 +28,9 @@ import { HTTP_CODES, SECURITY_MESSAGES, SECURITY_NAME } from "../constant";
 import { IApiRoute } from "../interfaces";
 import { AuthError } from "../security/AuthError";
 import { isAdminOrHasAccessToAdminApp } from "../security/authentication";
-import * as ADMIN_APPS from "../defaultApps/adminApps.json";
+import ADMIN_APPS = require("../defaultApps/adminApps.json");
 
-import * as express from "express";
+import express = require("express");
 
 const apiService = APIService.getInstance();
 

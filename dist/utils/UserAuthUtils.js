@@ -1,4 +1,7 @@
 "use strict";
+var __importDefault = (this && this.__importDefault) || function (mod) {
+    return (mod && mod.__esModule) ? mod : { "default": mod };
+};
 Object.defineProperty(exports, "__esModule", { value: true });
 exports._addUserToContext = _addUserToContext;
 exports._hashPassword = _hashPassword;
@@ -9,7 +12,7 @@ exports._getUserProfileInfo = _getUserProfileInfo;
 exports._getUserInfo = _getUserInfo;
 exports._getAuthPlateformInfo = _getAuthPlateformInfo;
 exports.getUserInfoByToken = getUserInfoByToken;
-const axios_1 = require("axios");
+const axios_1 = __importDefault(require("axios"));
 const services_1 = require("../services");
 const spinal_env_viewer_graph_service_1 = require("spinal-env-viewer-graph-service");
 const constant_1 = require("../constant");
