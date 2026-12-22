@@ -37,7 +37,7 @@ const connect_opt = process.env.HUB_PORT
     ? `${process.env.HUB_PROTOCOL}://${process.env.USER_ID}:${process.env.USER_MDP}@${process.env.HUB_HOST}:${process.env.HUB_PORT}/`
     : `${process.env.HUB_PROTOCOL}://${process.env.USER_ID}:${process.env.USER_MDP}@${process.env.HUB_HOST}/`;
 const conn = spinal_core_connectorjs_type_1.spinalCore.connect(connect_opt);
-console.log(connect_opt);
+
 configFile_service_1.configServiceInstance
     .init(conn)
     .then(async () => {
