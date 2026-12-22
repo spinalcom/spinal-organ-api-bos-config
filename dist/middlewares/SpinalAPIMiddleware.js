@@ -107,7 +107,7 @@ class SpinalAPIMiddleware {
             node = await this._loadwithConnect(server_id);
         // a file model has no link back to the object holding it: it is never modified through its own id
         if (node instanceof spinal_core_connectorjs_1.File) {
-            if (mode === "write" && !(await this._isAdminProfile(profileId)))
+            if (mode === "write" && !(await this.isAdminProfile(profileId)))
                 return Promise.reject({ code: constant_1.HTTP_CODES.UNAUTHORIZED, message: "Unauthorized" });
             return node;
         }
@@ -120,6 +120,19 @@ class SpinalAPIMiddleware {
             spinal_env_viewer_graph_service_1.SpinalGraphService._addNode(node);
         // @ts-ignore
         return Promise.resolve(node);
+    }
+    /** true when the profile may read the node, or modify it in "write" mode: the check made by load */
+    canAccessNode(node, profileId, mode) {
+        return this._nodeIsBelongUserContext(node, profileId, mode);
+    }
+    async hasWritableContext(profileId) {
+        return (await this._getWritableContexts(profileId)).length > 0;
+    }
+    /** every context of the digital twin with this name or static id, visible to the profile or not */
+    async findContexts(nameOrId) {
+        const graph = await this.getGraph();
+        const contexts = await graph.getChildren(["hasContext"]);
+        return contexts.filter((context) => context.getName().get() === nameOrId || context.getId().get() === nameOrId);
     }
     loadPtr(ptr) {
         if (ptr instanceof spinal_core_connectorjs_1.spinalCore._def["File"])
@@ -228,7 +241,7 @@ class SpinalAPIMiddleware {
         const writable = new Set(await authorization_service_1.authorizationInstance.getWritableContextIds(profile));
         return contexts.filter((context) => writable.has(context.getId().get()));
     }
-    async _isAdminProfile(profileId) {
+    async isAdminProfile(profileId) {
         const profile = await this._getProfileNode(profileId);
         return profile?.getType().get() === constant_1.ADMIN_PROFILE_TYPE;
     }
@@ -255,7 +268,20 @@ class SpinalAPIMiddleware {
             if (urlStartWithSlash.startsWith(start) || urlStartWithSlash.startsWith("/monitoring/health"))
                 return next();
             req.isFromMonitoring = true;
-            (0, expressMiddleware_1.authenticateMiddleware)(req, res, next);
+            // spinal-agent-monitoring stops, restarts and deletes the services and reads their logs:
+            // for the administrator only (audit N6). It calls this method without its instance.
+            (0, expressMiddleware_1.authenticateMiddleware)(req, res, async (error) => {
+                if (error)
+                    return next(error);
+                if (!/^\/monitoring(\/|$)/i.test(req.path))
+                    return next();
+                const isAdmin = await SpinalAPIMiddleware.getInstance()
+                    .isAdminProfile(req.profileId)
+                    .catch(() => false);
+                if (!isAdmin)
+                    return res.status(constant_1.HTTP_CODES.FORBIDDEN).json({ error: "Forbidden" });
+                next();
+            });
         }
         catch (error) {
             return res.status(401).json({ error: `Unauthorized` });

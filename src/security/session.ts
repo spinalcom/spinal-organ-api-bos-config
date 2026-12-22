@@ -169,7 +169,7 @@ function isSameRequestOrigin(req: express.Request, origin: string): boolean {
 
 export function sessionCsrfProtection(req: express.Request, res: express.Response, next: express.NextFunction): void {
 	const isSessionLogin = req.path === "/api/v1/session/login";
-	if (["/callback", "/api/v1/callback"].includes(req.path) || ["GET", "HEAD", "OPTIONS"].includes(req.method) || (!isSessionLogin && !getBrowserAuthToken(req)) || req.headers.authorization) return next();
+	if (["GET", "HEAD", "OPTIONS"].includes(req.method) || (!isSessionLogin && !getBrowserAuthToken(req)) || req.headers.authorization) return next();
 
 	const origin = typeof req.headers.origin === "string" ? req.headers.origin : undefined;
 	if (!origin || (!isAllowedBrowserOrigin(origin) && !isSameRequestOrigin(req, origin))) {

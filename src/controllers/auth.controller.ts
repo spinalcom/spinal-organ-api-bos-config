@@ -314,7 +314,7 @@ export class AuthController extends Controller {
 			const userList = UserListService.getInstance();
 			const adminNode = await userList.getAdminUser(username);
 			const isLocalAdmin = !!adminNode && adminNode.getId().get() === tokenInfo.userId;
-			if (isLocalAdmin) await userList.updateAdminUserPassword(payload);
+			if (isLocalAdmin) await userList.updateAdminUserPassword(payload, token);
 			else await serviceInstance.updateUserPassword(payload, token);
 
 			// the old session is revoked: open a new one with the new password so the user stays connected

@@ -45,6 +45,9 @@ import ConfigFile from "spinal-lib-organ-monitoring";
 import { AdminProfileService } from "./services/adminProfile.service";
 import { runPreloading } from "spinal-organ-api-server";
 import { finalErrorHandler, injectAdminRoutesIntoApiDocs } from "./middlewares/expressMiddleware";
+import { keepRunningAfterRejections } from "./utils/keepRunning";
+
+keepRunningAfterRejections();
 
 const preload_config = require("../preload_config");
 

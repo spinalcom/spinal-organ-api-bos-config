@@ -39,6 +39,7 @@ const apps_service_1 = require("./apps.service");
 const findNodeBySearchKey_1 = require("../utils/findNodeBySearchKey");
 const UserAuthUtils_1 = require("../utils/UserAuthUtils");
 const AuthError_1 = require("../security/AuthError");
+const passwordPolicy_1 = require("../security/passwordPolicy");
 const initialAdminPassword_1 = require("../security/initialAdminPassword");
 var initialAdminPassword_2 = require("../security/initialAdminPassword");
 Object.defineProperty(exports, "ADMIN_INITIAL_PASSWORD_FILE", { enumerable: true, get: function () { return initialAdminPassword_2.ADMIN_INITIAL_PASSWORD_FILE; } });
@@ -229,7 +230,8 @@ class UserListService {
         console.log(`Admin "${userName}" created; its name is in ${files.userName}, its initial password in ${files.initialPassword}`);
         return result;
     }
-    async updateAdminUserPassword(data) {
+    /** the other sessions of the administrator end; currentToken is left to the caller, which replaces it */
+    async updateAdminUserPassword(data, currentToken) {
         const userExist = await this.getAdminUser(data.username);
         if (!userExist)
             throw new AuthError_1.OtherError(constant_1.HTTP_CODES.UNAUTHORIZED, "Admin user not found");
@@ -240,9 +242,15 @@ class UserListService {
                 throw new AuthError_1.OtherError(constant_1.HTTP_CODES.UNAUTHORIZED, exports.ADMIN_LOCKED_MESSAGE);
             if (check === "invalid")
                 throw new AuthError_1.OtherError(constant_1.HTTP_CODES.FORBIDDEN, "Old password does not match");
+            const policyError = (0, passwordPolicy_1.getPasswordPolicyError)(data.newPassword, data.username);
+            if (policyError)
+                throw new AuthError_1.OtherError(constant_1.HTTP_CODES.BAD_REQUEST, policyError);
+            if (data.newPassword === data.oldPassword)
+                throw new AuthError_1.OtherError(constant_1.HTTP_CODES.BAD_REQUEST, "PASSWORD_REUSED");
             const newPasswordHashed = await (0, UserAuthUtils_1._hashPassword)(data.newPassword);
             await nodeElement.password.set(newPasswordHashed);
             (0, initialAdminPassword_1.removeInitialAdminPassword)();
+            await token_service_1.TokenService.getInstance().revokeUserTokens(userExist, currentToken);
             return { code: constant_1.HTTP_CODES.OK, data: "Password updated successfully" };
         });
     }

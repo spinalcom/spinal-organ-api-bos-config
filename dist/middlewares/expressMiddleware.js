@@ -49,15 +49,19 @@ const swaggerUi = require("swagger-ui-express");
 const tsoa_1 = require("tsoa");
 const AuthError_1 = require("../security/AuthError");
 const authentication_1 = require("../security/authentication");
+const hubAuthAttempts_1 = require("../security/hubAuthAttempts");
+const requestAccess_1 = require("../security/requestAccess");
 const writeAccess_1 = require("../security/writeAccess");
 const swaggerJSON = require("../swagger/swagger.json");
 const bodyParser = require("body-parser");
 const docsAuth_1 = require("../security/docsAuth");
 const services_1 = require("../services");
 const adminProfile_service_1 = require("../services/adminProfile.service");
+const SpinalAPIMiddleware_1 = __importDefault(require("./SpinalAPIMiddleware"));
 const SpinalRedisMiddleware_1 = __importDefault(require("./SpinalRedisMiddleware"));
 const session_1 = require("../security/session");
 const adminRoutes = Object.keys(swaggerJSON.paths);
+const LARGE_BODY_ROUTES = /^\/api\/v1\/(node\/convert_base_64|ticket\/create_ticket)\/?$/i;
 const swaggerOption = {
     swaggerOptions: {
         swaggerDefinition: {
@@ -75,6 +79,7 @@ const swaggerOption = {
 };
 function useHubProxy(app) {
     const HUB_HOST = `${process.env.HUB_PROTOCOL}://${process.env.HUB_HOST}:${process.env.HUB_PORT}`;
+    const authAttempts = new hubAuthAttempts_1.HubAuthAttempts();
     const proxyHub = proxy(HUB_HOST, {
         limit: "1tb",
         proxyReqPathResolver: function (req) {
@@ -88,12 +93,17 @@ function useHubProxy(app) {
             }
             return proxyReqOpts;
         },
+        userResDecorator: function (proxyRes, body, userReq) {
+            if (userReq.method === "POST" && (0, hubAuthAttempts_1.isHubCommandAccepted)(proxyRes.statusCode, body))
+                authAttempts.registerSuccess(userReq);
+            return body;
+        },
     });
     for (const routeToProxy of constant_1.routesToProxy.get) {
         app.get(routeToProxy, proxyHub);
     }
     for (const routeToProxy of constant_1.routesToProxy.post) {
-        app.post(routeToProxy, proxyHub);
+        app.post(routeToProxy, authAttempts.middleware, proxyHub);
     }
     useHubGetRoutesWithSecrets(app, proxyHub);
 }
@@ -252,19 +262,21 @@ function useApiMiddleWare(app) {
             callback(null, !origin || allowedOrigins.includes(origin.replace(/\/$/, "")));
         },
     });
-    app.use((req, res, next) => {
-        const isAuthCallback = req.method === "POST" && ["/callback", "/api/v1/callback"].includes(req.path);
-        if (isAuthCallback)
-            return next();
-        return corsMiddleware(req, res, next);
-    });
+    app.use(corsMiddleware);
     app.use(session_1.removeDuplicateSessionCookie);
     app.use(session_1.sessionCsrfProtection);
     const bodyParserTicket = bodyParser.json({ limit: "500mb" });
-    app.use((req, res, next) => {
-        if (req.originalUrl === "/api/v1/node/convert_base_64" || req.originalUrl === "/api/v1/ticket/create_ticket")
-            return bodyParserTicket(req, res, next);
-        return bodyParser.json()(req, res, next);
+    // these routes take images in base64: such a body is only read for a valid session (audit N11)
+    app.use(async (req, res, next) => {
+        if (!LARGE_BODY_ROUTES.test(req.path))
+            return bodyParser.json()(req, res, next);
+        try {
+            await (0, authentication_1.checkAndGetTokenInfo)(req);
+        }
+        catch (error) {
+            return next(error);
+        }
+        return bodyParserTicket(req, res, next);
     });
     // app.use(express.json());
     app.use(bodyParser.urlencoded({ extended: true }));
@@ -282,7 +294,8 @@ function useApiMiddleWare(app) {
  * and prevents that route from restoring a browser-executable MIME type.
  */
 function preventActiveFileExecution(app) {
-    app.use(/^\/api\/v1\/node\/[^/]+\/download_file(?:\/|$)/, enforceSafeFileDownload);
+    // case-insensitive, like the route it protects (see authenticateRequest)
+    app.use(/^\/api\/v1\/node\/[^/]+\/download_file(?=\/|$)/i, enforceSafeFileDownload);
 }
 function enforceSafeFileDownload(_req, res, next) {
     const setHeader = res.setHeader.bind(res);
@@ -319,7 +332,7 @@ function errorHandler(err, req, res, next) {
  */
 function finalErrorHandler(err, req, res, next) {
     if (res.headersSent) {
-        console.error(`error after the answer to ${req.method} ${req.originalUrl}:`, err?.message ?? err);
+        console.error(`error after the answer to ${req.method} ${(req.originalUrl || "").split("?")[0]}:`, err?.message ?? err);
         return;
     }
     return errorHandler(err, req, res, next);
@@ -338,6 +351,9 @@ async function authenticateMiddleware(req, res, next) {
         if (isAdmin)
             return next();
         await (0, authentication_1.checkBeforeRedirectToApi)(req, constant_1.SECURITY_NAME.profile);
+        if (!req.isFromMonitoring) {
+            await (0, requestAccess_1.assertRequestAccess)(req, req.profileId, (0, writeAccess_1.getAccessMode)(req.method, req.originalUrl || req.url), SpinalAPIMiddleware_1.default.getInstance());
+        }
     }
     catch (error) {
         if (req.isFromMonitoring)
@@ -350,9 +366,12 @@ async function authenticateMiddleware(req, res, next) {
     (0, writeAccess_1.runWithAccess)((0, writeAccess_1.getAccessMode)(req.method, req.originalUrl || req.url), () => next());
 }
 function authenticateRequest(app) {
-    app.all(/\/api\/v1\/*/, authenticateMiddleware);
-    app.all(/\/api\/v2\/*/, authenticateMiddleware);
-    app.all(/\/BIM\/file\/*/, authenticateMiddleware);
+    // Case-insensitive, like Express' own string routing: the spinal-organ-api-server handlers are
+    // registered as string routes (case sensitive routing is off), so /API/v1/... or /bim/file/...
+    // reach them. The guard must match the same casings, or it is bypassed (audit N1).
+    app.all(/\/api\/v1\//i, authenticateMiddleware);
+    app.all(/\/api\/v2\//i, authenticateMiddleware);
+    app.all(/\/BIM\/file\//i, authenticateMiddleware);
 }
 function isAdminRoute(apiRoute) {
     const route = apiRoute.includes("?") ? apiRoute.substring(0, apiRoute.indexOf("?")) : apiRoute;

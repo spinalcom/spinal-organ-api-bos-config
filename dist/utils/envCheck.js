@@ -111,6 +111,8 @@ function checkBosEnv(env = process.env) {
         warnings.push("BOS_ALLOW_HTTP_LOOPBACK_AUTH is not false: set it to false in production");
     if (isTrue("LOG_BODY"))
         warnings.push("LOG_BODY is on: request bodies, passwords included, go to the logs");
+    if (isTrue("HUB_SESSION_FOR_ALL_PROFILES"))
+        warnings.push("HUB_SESSION_FOR_ALL_PROFILES is on: every user gets a hub session of the service account");
     if (isTrue("HUB_LEGACY_GET_AUTH_ROUTES"))
         warnings.push("HUB_LEGACY_GET_AUTH_ROUTES is on: hub passwords can travel in URLs");
     if (value("NODE_TLS_REJECT_UNAUTHORIZED") === "0")

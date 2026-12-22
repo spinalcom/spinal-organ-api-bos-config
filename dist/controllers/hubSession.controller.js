@@ -53,6 +53,10 @@ let HubSessionController = class HubSessionController extends tsoa_1.Controller 
     async createSession(req) {
         try {
             const tokenInfo = await (0, authentication_1.checkAndGetTokenInfo)(req);
+            // the hub session is the one of the service account: it does not know the rights of the
+            // profile (audit N12). HUB_SESSION_FOR_ALL_PROFILES=true gives it to every user again.
+            if (process.env.HUB_SESSION_FOR_ALL_PROFILES !== "true" && !(await (0, authentication_1.checkIfItIsAdmin)(req)))
+                throw new AuthError_1.AuthError(constant_1.SECURITY_MESSAGES.UNAUTHORIZED);
             let profileId = tokenInfo.profile?.profileId || tokenInfo.profile?.userProfileBosConfigId || tokenInfo.profile?.appProfileBosConfigId;
             if (!profileId)
                 throw new AuthError_1.AuthError(constant_1.SECURITY_MESSAGES.NO_PROFILE_FOUND);

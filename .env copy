@@ -9,6 +9,10 @@ HUB_PORT="xxxx0"                      # hub port | empty = url without port
 NODE_TLS_REJECT_UNAUTHORIZED=0        # 0 = accept self-signed hub certificates | default checked
 HUB_LEGACY_GET_AUTH_ROUTES="false"    # true = relay again the hub GET routes with passwords in the URL, only while clients move to POST (audit 7.7.4.5) | default false
 
+HUB_AUTH_MAX_ATTEMPTS=10              # failed passwords per caller and account on the relayed hub account routes before 429 | default 10
+HUB_AUTH_LOCKOUT_MS=900000            # duration of that block in ms | default 15 min
+HUB_SESSION_FOR_ALL_PROFILES="false"  # true = /createSession gives the hub session of the service account to every user, not only the admin | default false
+
 # Server
 SERVER_PORT="xxxx7"                   # listening port (HUB_PORT + 7 ideally) | default 2022
 SERVER_PROTOCOL="http"                # http | https | default http

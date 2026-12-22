@@ -161,6 +161,7 @@ pm2 restart ecosystem.config.js
 | Clé `BOS_TOKEN_SECRET` | Arrêtez les anciens processus et démarrez **un seul** processus mis à jour par graphe : il chiffre l'ancienne clé de signature et la retire du graphe. Si le graphe contient un secret client chiffré avec `BOS_AUTH_SECRET_KEY`, fournissez cette ancienne valeur pendant la migration, puis retirez-la. |
 | BOS enregistré sans secret client enregistré | Dans Auth, ouvrez la plateforme existante (même *client ID*), **Rotate client secret** ; dans le BOS, **Configure client secret** avec la nouvelle valeur (pas **Register**), puis synchronisez. `AUTH_CLIENT_SECRET` n'est plus lu. |
 | Jetons `AuthPlatform` | Mettre à jour Auth et l'API BOS ensemble : l'ancien jeton permanent `TokenAdminBos` est refusé. |
+| Contrôles ajoutés le 22/12/2026 | Un profil sans aucun contexte modifiable reçoit `401` sur toute écriture ; un `staticId` ou un nom de contexte est contrôlé comme un `dynamicId`. Réservés à l'administrateur : `/monitoring`, `update-server`, `createSession`, `snapshot/nodes`, l'affectation des organes d'analyse. Mettre Auth à jour en même temps : `/callback` répond `410`. |
 | Routes de compte du hub en POST | Les applications web servies par le hub qui appellent encore `/get_user_id?u=&p=` doivent passer au connecteur 2.5.30. Pendant la migration seulement : `HUB_LEGACY_GET_AUTH_ROUTES=true`. |
 
 ## Dépannage
@@ -259,6 +260,12 @@ form-urlencoded) : `/api/user_id`, `/api/admin_id`, `/api/new_account`,
 Les anciennes routes GET (`/get_user_id?u=&p=`…) mettaient le mot de passe dans l'URL (audit
 7.7.4.5) : elles répondent `410 Gone` en nommant la route POST à utiliser.
 `HUB_LEGACY_GET_AUTH_ROUTES=true` les relaie de nouveau, le temps d'une migration seulement.
+
+Après `HUB_AUTH_MAX_ATTEMPTS` (10) mots de passe refusés pour un même appelant et un même compte,
+ces routes répondent `429` pendant `HUB_AUTH_LOCKOUT_MS` (15 min). Compteurs en mémoire, par processus.
+
+`GET /api/v1/createSession` ouvre une session avec le compte de service, sans les limites du profil :
+elle est réservée à l'administrateur, sauf avec `HUB_SESSION_FOR_ALL_PROFILES=true`.
 
 ### Plusieurs instances et tâche de démarrage
 

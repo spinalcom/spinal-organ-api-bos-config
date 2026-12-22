@@ -49,6 +49,8 @@ const spinal_lib_organ_monitoring_1 = __importDefault(require("spinal-lib-organ-
 const adminProfile_service_1 = require("./services/adminProfile.service");
 const spinal_organ_api_server_2 = require("spinal-organ-api-server");
 const expressMiddleware_1 = require("./middlewares/expressMiddleware");
+const keepRunning_1 = require("./utils/keepRunning");
+(0, keepRunning_1.keepRunningAfterRejections)();
 const preload_config = require("../preload_config");
 const connect_opt = process.env.HUB_PORT ? `${process.env.HUB_PROTOCOL}://${process.env.USER_ID}:${process.env.USER_MDP}@${process.env.HUB_HOST}:${process.env.HUB_PORT}/` : `${process.env.HUB_PROTOCOL}://${process.env.USER_ID}:${process.env.USER_MDP}@${process.env.HUB_HOST}/`;
 const conn = spinal_core_connectorjs_type_1.spinalCore.connect(connect_opt);

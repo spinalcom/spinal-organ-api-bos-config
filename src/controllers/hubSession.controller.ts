@@ -25,7 +25,7 @@
 import { Controller, Get, Request, Route, Security, Tags } from "tsoa";
 import express = require("express");
 import { HTTP_CODES, SECURITY_MESSAGES, SECURITY_NAME } from "../constant";
-import { checkAndGetTokenInfo, getProfileId } from "../security/authentication";
+import { checkAndGetTokenInfo, checkIfItIsAdmin } from "../security/authentication";
 import SpinalAPIMiddleware from "../middlewares/SpinalAPIMiddleware";
 import { HubSessionService } from "../services/hubSession.service";
 import { AuthError } from "../security/AuthError";
@@ -42,6 +42,10 @@ export class HubSessionController extends Controller {
 	public async createSession(@Request() req: express.Request): Promise<{ sessionNumber?: number; graphServerId?: number; username?: string } | { message: string }> {
 		try {
 			const tokenInfo = await checkAndGetTokenInfo(req);
+			// the hub session is the one of the service account: it does not know the rights of the
+			// profile (audit N12). HUB_SESSION_FOR_ALL_PROFILES=true gives it to every user again.
+			if (process.env.HUB_SESSION_FOR_ALL_PROFILES !== "true" && !(await checkIfItIsAdmin(req))) throw new AuthError(SECURITY_MESSAGES.UNAUTHORIZED);
+
 			let profileId = tokenInfo.profile?.profileId || tokenInfo.profile?.userProfileBosConfigId || tokenInfo.profile?.appProfileBosConfigId;
 			if (!profileId) throw new AuthError(SECURITY_MESSAGES.NO_PROFILE_FOUND);
 

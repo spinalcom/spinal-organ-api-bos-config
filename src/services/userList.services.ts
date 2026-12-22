@@ -36,6 +36,7 @@ import { searchById } from "../utils/findNodeBySearchKey";
 import { _comparePassword, _addUserToContext, _getAuthPlateformInfo, _getUserInfo, _getUserProfileInfo, _hashPassword, getUserInfoByToken } from "../utils/UserAuthUtils";
 import { userInfo } from "os";
 import { OtherError } from "../security/AuthError";
+import { getPasswordPolicyError } from "../security/passwordPolicy";
 import { ADMIN_INITIAL_PASSWORD_FILE, ADMIN_USERNAME_FILE, generateAdminUserName, generateInitialAdminPassword, removeInitialAdminPassword, writeAdminUserName, writeInitialAdminPassword } from "../security/initialAdminPassword";
 
 export { ADMIN_INITIAL_PASSWORD_FILE } from "../security/initialAdminPassword";
@@ -246,7 +247,8 @@ export class UserListService {
 		return result;
 	}
 
-	public async updateAdminUserPassword(data: { username: string; oldPassword: string; newPassword: string }): Promise<any> {
+	/** the other sessions of the administrator end; currentToken is left to the caller, which replaces it */
+	public async updateAdminUserPassword(data: { username: string; oldPassword: string; newPassword: string }, currentToken?: string): Promise<any> {
 		const userExist = await this.getAdminUser(data.username);
 		if (!userExist) throw new OtherError(HTTP_CODES.UNAUTHORIZED, "Admin user not found");
 
@@ -256,9 +258,14 @@ export class UserListService {
 			if (check === "locked") throw new OtherError(HTTP_CODES.UNAUTHORIZED, ADMIN_LOCKED_MESSAGE);
 			if (check === "invalid") throw new OtherError(HTTP_CODES.FORBIDDEN, "Old password does not match");
 
+			const policyError = getPasswordPolicyError(data.newPassword, data.username);
+			if (policyError) throw new OtherError(HTTP_CODES.BAD_REQUEST, policyError);
+			if (data.newPassword === data.oldPassword) throw new OtherError(HTTP_CODES.BAD_REQUEST, "PASSWORD_REUSED");
+
 			const newPasswordHashed = await _hashPassword(data.newPassword);
 			await nodeElement.password.set(newPasswordHashed);
 			removeInitialAdminPassword();
+			await TokenService.getInstance().revokeUserTokens(userExist, currentToken);
 			return { code: HTTP_CODES.OK, data: "Password updated successfully" };
 		});
 	}

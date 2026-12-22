@@ -212,6 +212,14 @@ export class TokenService {
 		}
 	}
 
+	/** deletes the tokens of a user of this API (the local administrator), except keptToken */
+	public async revokeUserTokens(userNode: SpinalNode, keptToken?: string): Promise<void> {
+		const tokens = await userNode.getChildren(TOKEN_RELATION_NAME);
+		for (const token of tokens) {
+			if (token.getName().get() !== keptToken) await this.deleteToken(token);
+		}
+	}
+
 	/**
 	 * Check if a token is valid.
 	 *

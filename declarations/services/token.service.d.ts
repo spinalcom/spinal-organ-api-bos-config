@@ -65,6 +65,8 @@ export declare class TokenService {
      * @memberof TokenService
      */
     deleteToken(token: SpinalNode | string): Promise<boolean>;
+    /** deletes the tokens of a user of this API (the local administrator), except keptToken */
+    revokeUserTokens(userNode: SpinalNode, keptToken?: string): Promise<void>;
     /**
      * Check if a token is valid.
      *

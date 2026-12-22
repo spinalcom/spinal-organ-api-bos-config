@@ -30,17 +30,21 @@ var proxy = require("express-http-proxy");
 import swaggerUi = require("swagger-ui-express");
 import { ValidateError } from "tsoa";
 import { AuthError } from "../security/AuthError";
-import { checkBeforeRedirectToApi } from "../security/authentication";
+import { checkAndGetTokenInfo, checkBeforeRedirectToApi } from "../security/authentication";
+import { HubAuthAttempts, isHubCommandAccepted } from "../security/hubAuthAttempts";
+import { assertRequestAccess } from "../security/requestAccess";
 import { getAccessMode, runWithAccess } from "../security/writeAccess";
 import swaggerJSON = require("../swagger/swagger.json");
 import bodyParser = require("body-parser");
 import { IDocsLogin, useDocsAuth } from "../security/docsAuth";
 import { AuthentificationService, TokenService, UserListService } from "../services";
 import { AdminProfileService } from "../services/adminProfile.service";
+import SpinalAPIMiddleware from "./SpinalAPIMiddleware";
 import SpinalRedisMiddleware from "./SpinalRedisMiddleware";
 import { allowedBrowserOrigins, removeDuplicateSessionCookie, sessionCsrfProtection } from "../security/session";
 
 const adminRoutes = Object.keys(swaggerJSON.paths);
+const LARGE_BODY_ROUTES = /^\/api\/v1\/(node\/convert_base_64|ticket\/create_ticket)\/?$/i;
 
 const swaggerOption = {
 	swaggerOptions: {
@@ -60,6 +64,7 @@ const swaggerOption = {
 
 export function useHubProxy(app: express.Express) {
 	const HUB_HOST = `${process.env.HUB_PROTOCOL}://${process.env.HUB_HOST}:${process.env.HUB_PORT}`;
+	const authAttempts = new HubAuthAttempts();
 	const proxyHub = proxy(HUB_HOST, {
 		limit: "1tb",
 		proxyReqPathResolver: function (req: any) {
@@ -73,13 +78,17 @@ export function useHubProxy(app: express.Express) {
 			}
 			return proxyReqOpts;
 		},
+		userResDecorator: function (proxyRes: any, body: Buffer, userReq: express.Request) {
+			if (userReq.method === "POST" && isHubCommandAccepted(proxyRes.statusCode, body)) authAttempts.registerSuccess(userReq);
+			return body;
+		},
 	});
 
 	for (const routeToProxy of routesToProxy.get) {
 		app.get(routeToProxy, proxyHub);
 	}
 	for (const routeToProxy of routesToProxy.post) {
-		app.post(routeToProxy, proxyHub);
+		app.post(routeToProxy, authAttempts.middleware, proxyHub);
 	}
 	useHubGetRoutesWithSecrets(app, proxyHub);
 }
@@ -247,19 +256,21 @@ export function useApiMiddleWare(app: express.Express) {
 			callback(null, !origin || allowedOrigins.includes(origin.replace(/\/$/, "")));
 		},
 	});
-	app.use((req, res, next) => {
-		const isAuthCallback = req.method === "POST" && ["/callback", "/api/v1/callback"].includes(req.path);
-		if (isAuthCallback) return next();
-		return corsMiddleware(req, res, next);
-	});
+	app.use(corsMiddleware);
 	app.use(removeDuplicateSessionCookie);
 	app.use(sessionCsrfProtection);
 
 	const bodyParserTicket = bodyParser.json({ limit: "500mb" });
 
-	app.use((req, res, next) => {
-		if (req.originalUrl === "/api/v1/node/convert_base_64" || req.originalUrl === "/api/v1/ticket/create_ticket") return bodyParserTicket(req, res, next);
-		return bodyParser.json()(req, res, next);
+	// these routes take images in base64: such a body is only read for a valid session (audit N11)
+	app.use(async (req, res, next) => {
+		if (!LARGE_BODY_ROUTES.test(req.path)) return bodyParser.json()(req, res, next);
+		try {
+			await checkAndGetTokenInfo(req);
+		} catch (error) {
+			return next(error);
+		}
+		return bodyParserTicket(req, res, next);
 	});
 
 	// app.use(express.json());
@@ -278,7 +289,8 @@ export function useApiMiddleWare(app: express.Express) {
  * and prevents that route from restoring a browser-executable MIME type.
  */
 export function preventActiveFileExecution(app: express.Express): void {
-	app.use(/^\/api\/v1\/node\/[^/]+\/download_file(?:\/|$)/, enforceSafeFileDownload);
+	// case-insensitive, like the route it protects (see authenticateRequest)
+	app.use(/^\/api\/v1\/node\/[^/]+\/download_file(?=\/|$)/i, enforceSafeFileDownload);
 }
 
 export function enforceSafeFileDownload(_req: express.Request, res: express.Response, next: express.NextFunction): void {
@@ -322,7 +334,7 @@ export function errorHandler(err: unknown, req: express.Request, res: express.Re
  */
 export function finalErrorHandler(err: unknown, req: express.Request, res: express.Response, next: express.NextFunction): express.Response | void {
 	if (res.headersSent) {
-		console.error(`error after the answer to ${req.method} ${req.originalUrl}:`, (err as any)?.message ?? err);
+		console.error(`error after the answer to ${req.method} ${(req.originalUrl || "").split("?")[0]}:`, (err as any)?.message ?? err);
 		return;
 	}
 	return errorHandler(err, req, res, next);
@@ -343,6 +355,9 @@ export async function authenticateMiddleware(req: express.Request, res: express.
 		if (isAdmin) return next();
 
 		await checkBeforeRedirectToApi(req, SECURITY_NAME.profile);
+		if (!(req as any).isFromMonitoring) {
+			await assertRequestAccess(req, (req as any).profileId, getAccessMode(req.method, req.originalUrl || req.url), SpinalAPIMiddleware.getInstance());
+		}
 	} catch (error) {
 		if ((req as any).isFromMonitoring) return res.status(401).json({ error: `Unauthorized` });
 		err = error;
@@ -353,9 +368,12 @@ export async function authenticateMiddleware(req: express.Request, res: express.
 }
 
 export function authenticateRequest(app: express.Application) {
-	app.all(/\/api\/v1\/*/, authenticateMiddleware);
-	app.all(/\/api\/v2\/*/, authenticateMiddleware);
-	app.all(/\/BIM\/file\/*/, authenticateMiddleware);
+	// Case-insensitive, like Express' own string routing: the spinal-organ-api-server handlers are
+	// registered as string routes (case sensitive routing is off), so /API/v1/... or /bim/file/...
+	// reach them. The guard must match the same casings, or it is bypassed (audit N1).
+	app.all(/\/api\/v1\//i, authenticateMiddleware);
+	app.all(/\/api\/v2\//i, authenticateMiddleware);
+	app.all(/\/BIM\/file\//i, authenticateMiddleware);
 }
 
 function isAdminRoute(apiRoute: string): boolean {

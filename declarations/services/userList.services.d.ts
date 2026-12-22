@@ -104,11 +104,12 @@ export declare class UserListService {
         userName: string;
         initialPassword: string;
     }): Promise<SpinalNode | undefined>;
+    /** the other sessions of the administrator end; currentToken is left to the caller, which replaces it */
     updateAdminUserPassword(data: {
         username: string;
         oldPassword: string;
         newPassword: string;
-    }): Promise<any>;
+    }, currentToken?: string): Promise<any>;
     /**
      * Retrieves an admin user node by its username.
      *

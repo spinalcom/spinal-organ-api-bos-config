@@ -22,6 +22,11 @@ export default class SpinalAPIMiddleware implements ISpinalAPIMiddleware {
      * be in a context the profile may modify, not only read (audit 7.1.4.2).
      */
     load<T extends Model>(server_id: number, profileId: string, mode?: AccessMode): Promise<T>;
+    /** true when the profile may read the node, or modify it in "write" mode: the check made by load */
+    canAccessNode(node: SpinalNode, profileId: string, mode: AccessMode): Promise<boolean>;
+    hasWritableContext(profileId: string): Promise<boolean>;
+    /** every context of the digital twin with this name or static id, visible to the profile or not */
+    findContexts(nameOrId: string): Promise<SpinalNode[]>;
     loadPtr<T extends Model>(ptr: spinal.File<T> | spinal.Ptr<T> | spinal.Pbr<T>): Promise<T>;
     private _geneGraph;
     setGraph(actualDigitalTwin?: SpinalNode): Promise<SpinalGraph<any>>;
@@ -30,7 +35,7 @@ export default class SpinalAPIMiddleware implements ISpinalAPIMiddleware {
     private _nodeIsBelongUserContext;
     /** the profile's contexts it may modify; all of them for the admin profile */
     private _getWritableContexts;
-    private _isAdminProfile;
+    isAdminProfile(profileId: string): Promise<boolean>;
     private _getProfileNode;
     private _getProfileContexts;
     checkMonitoringToken(req: Request, res: Response, next: NextFunction): void | Response<any, Record<string, any>>;

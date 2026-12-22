@@ -302,7 +302,7 @@ let AuthController = class AuthController extends tsoa_1.Controller {
             const adminNode = await userList.getAdminUser(username);
             const isLocalAdmin = !!adminNode && adminNode.getId().get() === tokenInfo.userId;
             if (isLocalAdmin)
-                await userList.updateAdminUserPassword(payload);
+                await userList.updateAdminUserPassword(payload, token);
             else
                 await serviceInstance.updateUserPassword(payload, token);
             // the old session is revoked: open a new one with the new password so the user stays connected

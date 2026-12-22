@@ -19,15 +19,14 @@ const child_process_1 = require("child_process");
 const constant_1 = require("../constant");
 const authentication_1 = require("../security/authentication");
 const AuthError_1 = require("../security/AuthError");
-const ADMIN_APPS = require("../defaultApps/adminApps.json");
 let UpdateServerController = class UpdateServerController extends tsoa_1.Controller {
     constructor() {
         super();
     }
     async updateServer(req) {
         try {
-            const hasAccess = await (0, authentication_1.isAdminOrHasAccessToAdminApp)(req, ADMIN_APPS.api_routes.name);
-            if (!hasAccess)
+            // it runs commands on the server: an administration application is not enough (audit N13)
+            if (!(await (0, authentication_1.checkIfItIsAdmin)(req)))
                 throw new AuthError_1.AuthError(constant_1.SECURITY_MESSAGES.UNAUTHORIZED);
             const output = await runCommand("git stash && git pull && git stash pop; spinalcom-utils i && pm2 restart ecosystem.config.js");
             this.setStatus(constant_1.HTTP_CODES.OK);
