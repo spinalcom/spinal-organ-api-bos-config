@@ -30,7 +30,7 @@ import * as express from "express";
 import { SpinalContext, SpinalGraph, SpinalNode, SpinalGraphService } from "spinal-env-viewer-graph-service";
 import { SECURITY_MESSAGES } from "../constant";
 import { TokenService, WebsocketLogsService } from "../services";
-import { AUTH_COOKIE_NAME, isAllowedBrowserOrigin, readCookie } from "../security/session";
+import { AUTH_COOKIE_NAME, isAllowedBrowserOrigin, isTokenUsableFromRequest, readCookie } from "../security/session";
 import { isPasswordChangeRequired } from "../security/authentication";
 
 export default class SpinalIOMiddleware implements ISpinalIOMiddleware {
@@ -150,6 +150,7 @@ export default class SpinalIOMiddleware implements ISpinalIOMiddleware {
 		const { header, auth } = <any>socket.handshake;
 		const token = readCookie({ headers: socket.handshake.headers } as express.Request, AUTH_COOKIE_NAME) || auth?.token || header?.token;
 		if (!token) throw new Error(SECURITY_MESSAGES.INVALID_TOKEN);
+		if (!isTokenUsableFromRequest({ headers: socket.handshake.headers } as express.Request, token)) throw new Error(SECURITY_MESSAGES.INVALID_TOKEN);
 
 		const tokenInfo: any = await TokenService.getInstance().tokenIsValid(token);
 		if (!tokenInfo) throw new Error(SECURITY_MESSAGES.INVALID_TOKEN);

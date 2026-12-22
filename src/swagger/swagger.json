@@ -3558,6 +3558,9 @@
 						"application/json": {
 							"schema": {
 								"properties": {
+									"binding": {
+										"type": "string"
+									},
 									"token": {
 										"type": "string"
 									}

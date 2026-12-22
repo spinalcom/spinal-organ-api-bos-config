@@ -69,7 +69,7 @@ class UserListService {
      * @param user - User credentials (username and password)
      * @returns An object with code and data (token or error message)
      */
-    async authenticateUser(user) {
+    async authenticateUser(user, browserBinding) {
         if (!user ||
             typeof user.userName !== "string" ||
             typeof user.password !== "string" ||
@@ -80,10 +80,10 @@ class UserListService {
             return { code: constant_1.HTTP_CODES.UNAUTHORIZED, data: "bad username and/or password" };
         }
         const credentials = { userName: user.userName.trim(), password: user.password };
-        const adminResponse = await this.authenticateAdmin(credentials);
+        const adminResponse = await this.authenticateAdmin(credentials, browserBinding);
         if (adminResponse.isAdmin)
             return adminResponse;
-        return this.authenticateUserViaAuthPlateform(credentials);
+        return this.authenticateUserViaAuthPlateform(credentials, browserBinding);
     }
     /**
      * Retrieves a user node from the context by matching the provided username.
@@ -266,7 +266,7 @@ class UserListService {
      * @param user - The admin user's credentials (username and password).
      * @returns An object containing the HTTP code and either the user data or an error message.
      */
-    async authenticateAdmin(user) {
+    async authenticateAdmin(user, browserBinding) {
         const adminNodeFound = await this.getAdminUser(user.userName);
         if (!adminNodeFound)
             return { code: constant_1.HTTP_CODES.UNAUTHORIZED, data: "bad username and/or password", isAdmin: false };
@@ -277,7 +277,7 @@ class UserListService {
                 return { code: constant_1.HTTP_CODES.UNAUTHORIZED, data: "Admin account temporarily locked", isAdmin: true };
             if (check === "invalid")
                 return { code: constant_1.HTTP_CODES.UNAUTHORIZED, data: "bad username and/or password", isAdmin: true };
-            const tokenpayload = await token_service_1.TokenService.getInstance().generateTokenForAdmin(adminNodeFound);
+            const tokenpayload = await token_service_1.TokenService.getInstance().generateTokenForAdmin(adminNodeFound, browserBinding);
             return { code: constant_1.HTTP_CODES.OK, data: tokenpayload, isAdmin: true };
         });
     }
@@ -352,9 +352,11 @@ class UserListService {
      * @param credentials - The user's login credentials.
      * @returns A promise resolving to an object with HTTP code and user data or error message.
      */
-    async authenticateUserViaAuthPlateform(credentials) {
+    /** browserBinding: the hash of the binding secret of the browser the session opens for; Auth puts it in the token */
+    async authenticateUserViaAuthPlateform(credentials, browserBinding) {
+        const body = browserBinding ? { userName: credentials.userName, password: credentials.password, browserBinding } : credentials;
         return authentification_service_1.AuthentificationService.getInstance().withPlatformToken(async (credential) => {
-            const response = await axios_1.default.post(`${credential.urlAdmin}/users/login`, credentials, {
+            const response = await axios_1.default.post(`${credential.urlAdmin}/users/login`, body, {
                 headers: { "Content-Type": "application/json", "x-access-token": credential.tokenBosToAdmin },
                 timeout: 10_000,
             });

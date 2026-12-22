@@ -17,7 +17,7 @@ export declare class UserListService {
      * @param user - User credentials (username and password)
      * @returns An object with code and data (token or error message)
      */
-    authenticateUser(user: IUserCredential): Promise<{
+    authenticateUser(user: IUserCredential, browserBinding?: string): Promise<{
         code: number;
         data: string | IUserToken;
     }>;
@@ -126,7 +126,7 @@ export declare class UserListService {
      * @param user - The admin user's credentials (username and password).
      * @returns An object containing the HTTP code and either the user data or an error message.
      */
-    authenticateAdmin(user: IUserCredential): Promise<{
+    authenticateAdmin(user: IUserCredential, browserBinding?: string): Promise<{
         code: number;
         data: any | string;
         isAdmin: boolean;
@@ -151,7 +151,8 @@ export declare class UserListService {
      * @param credentials - The user's login credentials.
      * @returns A promise resolving to an object with HTTP code and user data or error message.
      */
-    authenticateUserViaAuthPlateform(credentials: IUserCredential): Promise<{
+    /** browserBinding: the hash of the binding secret of the browser the session opens for; Auth puts it in the token */
+    authenticateUserViaAuthPlateform(credentials: IUserCredential, browserBinding?: string): Promise<{
         code: HTTP_CODES;
         data: any;
     }>;

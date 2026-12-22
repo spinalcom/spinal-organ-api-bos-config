@@ -1,4 +1,6 @@
 import * as express from "express";
+import { createHash, randomBytes, timingSafeEqual } from "crypto";
+import * as jwt from "jsonwebtoken";
 
 const COOKIE_NAME_PATTERN = /^[A-Za-z0-9_-]+$/;
 
@@ -9,6 +11,48 @@ if (!COOKIE_NAME_PATTERN.test(AUTH_COOKIE_NAME)) {
 	throw new Error("INVALID_AUTH_COOKIE_NAME");
 }
 const LEGACY_PROFILE_COOKIE_NAME = "profileId";
+
+/**
+ * A token opened by a browser is bound to it: the browser keeps a random secret in this HttpOnly
+ * cookie, and the token carries the SHA-256 of the secret in its "bnd" claim (set by Auth, or by
+ * this API for its own administrator). The token alone, copied out of the browser, is refused.
+ */
+export const BROWSER_BINDING_COOKIE_NAME = `${AUTH_COOKIE_NAME}_bnd`;
+const BROWSER_BINDING_CLAIM = "bnd";
+
+export function hashBrowserBinding(secret: string): string {
+	return createHash("sha256").update(secret).digest("base64url");
+}
+
+export function createBrowserBinding(): { secret: string; hash: string } {
+	const secret = randomBytes(32).toString("base64url");
+	return { secret, hash: hashBrowserBinding(secret) };
+}
+
+/** the binding claim of a token (its signature is checked elsewhere); undefined when it is bound to nothing */
+export function getTokenBrowserBinding(token: string | undefined): string | undefined {
+	if (!token) return undefined;
+	const payload = jwt.decode(token);
+	const binding = payload && typeof payload === "object" ? (payload as any)[BROWSER_BINDING_CLAIM] : undefined;
+	return typeof binding === "string" ? binding : undefined;
+}
+
+/** the secret, among those given, that the binding of the token was made from */
+export function findBrowserBindingSecret(token: string | undefined, secrets: string[]): string | undefined {
+	const binding = getTokenBrowserBinding(token);
+	if (!binding) return undefined;
+	const expected = Buffer.from(binding);
+	return secrets.find((secret) => {
+		const actual = Buffer.from(hashBrowserBinding(secret));
+		return actual.length === expected.length && timingSafeEqual(actual, expected);
+	});
+}
+
+/** a token bound to a browser is only accepted with the binding secret of that browser */
+export function isTokenUsableFromRequest(req: express.Request, token: string | undefined, extraSecrets: string[] = []): boolean {
+	if (!token || !getTokenBrowserBinding(token)) return true;
+	return Boolean(findBrowserBindingSecret(token, [...extraSecrets, ...readCookies(req, BROWSER_BINDING_COOKIE_NAME)]));
+}
 const DEFAULT_SESSION_MS = 24 * 60 * 60 * 1000;
 
 function forwardedProtocol(req: express.Request): string {
@@ -65,35 +109,40 @@ export function getBrowserAuthToken(req: express.Request): string | undefined {
 }
 
 /** with AUTH_COOKIE_DOMAIN, the cookie left without domain by a former setting is removed */
-function clearHostOnlySessionCookie(req: express.Request, res: express.Response): void {
+function clearHostOnlySessionCookie(req: express.Request, res: express.Response, names: string[] = [AUTH_COOKIE_NAME, BROWSER_BINDING_COOKIE_NAME]): void {
 	const options = cookieOptions(req);
 	if (!options.domain) return;
-	res.clearCookie(AUTH_COOKIE_NAME, { path: options.path, httpOnly: true, secure: options.secure, sameSite: options.sameSite });
+	for (const name of names) res.clearCookie(name, { path: options.path, httpOnly: true, secure: options.secure, sameSite: options.sameSite });
 }
 
-export function setSessionCookie(req: express.Request, res: express.Response, token: string, expiresAt?: number): void {
-	clearHostOnlySessionCookie(req, res);
+/** bindingSecret: for a token bound to this browser, the secret its binding was made from */
+export function setSessionCookie(req: express.Request, res: express.Response, token: string, expiresAt?: number, bindingSecret?: string): void {
+	clearHostOnlySessionCookie(req, res, bindingSecret ? [AUTH_COOKIE_NAME, BROWSER_BINDING_COOKIE_NAME] : [AUTH_COOKIE_NAME]);
 	res.cookie(AUTH_COOKIE_NAME, token, cookieOptions(req, expiresAt));
+	if (bindingSecret) res.cookie(BROWSER_BINDING_COOKIE_NAME, bindingSecret, cookieOptions(req, expiresAt));
 	// Profile identity is always derived server-side from the validated token.
 	res.clearCookie(LEGACY_PROFILE_COOKIE_NAME, { path: "/" });
 }
 
 export function clearSessionCookie(req: express.Request, res: express.Response): void {
 	const options = cookieOptions(req);
-	res.clearCookie(AUTH_COOKIE_NAME, {
-		path: options.path,
-		domain: options.domain,
-		httpOnly: true,
-		secure: options.secure,
-		sameSite: options.sameSite,
-	});
+	for (const name of [AUTH_COOKIE_NAME, BROWSER_BINDING_COOKIE_NAME]) {
+		res.clearCookie(name, {
+			path: options.path,
+			domain: options.domain,
+			httpOnly: true,
+			secure: options.secure,
+			sameSite: options.sameSite,
+		});
+	}
 	clearHostOnlySessionCookie(req, res);
 	res.clearCookie(LEGACY_PROFILE_COOKIE_NAME, { path: "/" });
 }
 
 /** a session cookie sent twice (former and current AUTH_COOKIE_DOMAIN): the former one is removed */
 export function removeDuplicateSessionCookie(req: express.Request, res: express.Response, next: express.NextFunction): void {
-	if (readCookies(req, AUTH_COOKIE_NAME).length > 1) clearHostOnlySessionCookie(req, res);
+	const duplicated = [AUTH_COOKIE_NAME, BROWSER_BINDING_COOKIE_NAME].filter((name) => readCookies(req, name).length > 1);
+	if (duplicated.length) clearHostOnlySessionCookie(req, res, duplicated);
 	next();
 }
 

@@ -137,12 +137,14 @@ class TokenService {
      * @return {*}  {Promise<any>}
      * @memberof TokenService
      */
-    async generateTokenForAdmin(userNode) {
+    async generateTokenForAdmin(userNode, browserBinding) {
         const adminProfile = await adminProfile_service_1.AdminProfileService.getInstance().getAdminProfile();
         let payload = {
             userInfo: userNode.info.get(),
             userId: userNode.getId().get(),
             profile: { profileId: adminProfile.getId().get() },
+            // a session opened by a browser is bound to it (see security/session)
+            ...(browserBinding && { bnd: browserBinding }),
         };
         const isAdmin = true;
         return this.createToken(userNode, payload, isAdmin);

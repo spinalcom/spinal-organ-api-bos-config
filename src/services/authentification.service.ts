@@ -70,11 +70,12 @@ export class AuthentificationService {
 		}
 	}
 
-	public async authenticate(info: IUserCredential | IAppCredential | IOAuth2Credential): Promise<{ code: number; data: string | IApplicationToken | IUserToken }> {
+	/** browserBinding: for a user signing in from a browser, the hash of its binding secret */
+	public async authenticate(info: IUserCredential | IAppCredential | IOAuth2Credential, browserBinding?: string): Promise<{ code: number; data: string | IApplicationToken | IUserToken }> {
 		//public async authenticate(info: IUserCredential): Promise<{ code: number; data: string | IUserToken }> {
 		const isUser = "userName" in info && "password" in info ? true : false;
 
-		if (isUser) return UserListService.getInstance().authenticateUser(<IUserCredential>info);
+		if (isUser) return UserListService.getInstance().authenticateUser(<IUserCredential>info, browserBinding);
 		let infoFormatted = this._formatInfo(info as IAppCredential | IOAuth2Credential);
 		return AppListService.getInstance().authenticateApplication(infoFormatted);
 	}

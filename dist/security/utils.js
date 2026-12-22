@@ -28,7 +28,12 @@ exports.profileHasAccessToApi = profileHasAccessToApi;
 const appProfile_service_1 = require("../services/appProfile.service");
 const apis_service_1 = require("../services/apis.service");
 const session_1 = require("./session");
+/** the token of the request; a token bound to a browser counts only when that browser sends it */
 function getToken(request) {
+    const token = readRequestToken(request);
+    return (0, session_1.isTokenUsableFromRequest)(request, token) ? token : undefined;
+}
+function readRequestToken(request) {
     const header = request.headers.authorization || request.headers.Authorization;
     if (header) {
         const [, token] = header.split(" ");

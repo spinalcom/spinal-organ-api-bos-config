@@ -30,7 +30,7 @@ import { IAdmin, IAdminCredential, IAppCredential, IApplicationToken, IOAuth2Cre
 import { AuthError, OtherError } from "../security/AuthError";
 import { checkAndGetTokenInfo, checkIfItIsAdmin, checkIfItIsAuthPlateform, expressAuthentication, isAdminOrHasAccessToAdminApp } from "../security/authentication";
 import { getToken } from "../security/utils";
-import { AUTH_COOKIE_NAME, clearSessionCookie, getBrowserAuthToken, isAllowedBrowserOrigin, setSessionCookie } from "../security/session";
+import { AUTH_COOKIE_NAME, BROWSER_BINDING_COOKIE_NAME, clearSessionCookie, createBrowserBinding, findBrowserBindingSecret, getBrowserAuthToken, isAllowedBrowserOrigin, isTokenUsableFromRequest, readCookies, setSessionCookie } from "../security/session";
 import SpinalRedisMiddleware from "../middlewares/SpinalRedisMiddleware";
 import ADMIN_APPS = require("../defaultApps/adminApps.json");
 import { ADMIN_LOCKED_MESSAGE } from "../services/userList.services";
@@ -50,14 +50,16 @@ export class AuthController extends Controller {
 	@Post("/session/login")
 	public async createSession(@Request() req: express.Request, @Body() credential: IUserCredential): Promise<any> {
 		try {
-			const { code, data }: any = await serviceInstance.authenticate(credential);
+			// the session is bound to this browser: its token is refused without the binding cookie
+			const binding = createBrowserBinding();
+			const { code, data }: any = await serviceInstance.authenticate(credential, binding.hash);
 			if (code !== HTTP_CODES.OK || typeof data === "string" || !data?.token) {
 				this.setStatus(HTTP_CODES.UNAUTHORIZED);
 				return { code: HTTP_CODES.UNAUTHORIZED, message: "Invalid credentials" };
 			}
 
 			redisServiceInstance.set(data.token, data);
-			setSessionCookie(req, req.res!, data.token, data.expieredToken);
+			setSessionCookie(req, req.res!, data.token, data.expieredToken, binding.secret);
 			this.setStatus(HTTP_CODES.OK);
 			return { code: HTTP_CODES.OK, userInfo: data.userInfo };
 		} catch (_error: any) {
@@ -72,7 +74,8 @@ export class AuthController extends Controller {
 		this.setHeader("Cache-Control", "no-store");
 		try {
 			const tokenInfo: any = await checkAndGetTokenInfo(req);
-			setSessionCookie(req, req.res!, getToken(req), tokenInfo.expieredToken);
+			const token = getToken(req);
+			setSessionCookie(req, req.res!, token, tokenInfo.expieredToken, findBrowserBindingSecret(token, readCookies(req, BROWSER_BINDING_COOKIE_NAME)));
 			this.setStatus(HTTP_CODES.OK);
 			return { code: HTTP_CODES.OK, data: { userInfo: tokenInfo.userInfo } };
 		} catch (_error) {
@@ -341,16 +344,18 @@ export class AuthController extends Controller {
 				await tokenService.invalidateTokenCache(oldToken);
 			}
 
+			// a browser gets a session bound to it again; a client using a token, an unbound token
+			const binding = req.headers.origin || getBrowserAuthToken(req) ? createBrowserBinding() : undefined;
 			const userList = UserListService.getInstance();
 			const { code, data } = isLocalAdmin
-				? await userList.authenticateAdmin(credentials)
-				: await userList.authenticateUserViaAuthPlateform(credentials);
+				? await userList.authenticateAdmin(credentials, binding?.hash)
+				: await userList.authenticateUserViaAuthPlateform(credentials, binding?.hash);
 			if (code !== HTTP_CODES.OK || !data?.token || data.token === oldToken || !userId || data.userId !== userId || !data.userInfo) {
 				throw new Error(`no replacement session for the original account (${code})`);
 			}
 
 			await redisServiceInstance.set(data.token, data);
-			setSessionCookie(req, req.res!, data.token, data.expieredToken);
+			setSessionCookie(req, req.res!, data.token, data.expieredToken, binding?.secret);
 			const session = { sessionRenewed: true, userInfo: data.userInfo };
 			return req.headers.origin || getBrowserAuthToken(req) ? session : { ...session, token: data.token, expieredToken: data.expieredToken };
 		} catch (error: any) {
@@ -362,8 +367,11 @@ export class AuthController extends Controller {
 
 	@Security(SECURITY_NAME.all)
 	@Post("/getTokenData")
-	public async tokenIsValid(@Body() data: { token: string }) {
+	public async tokenIsValid(@Request() req: express.Request, @Body() data: { token: string; binding?: string }) {
 		try {
+			// a token bound to a browser: the portal server gives the binding secret it received
+			const secrets = typeof data?.binding === "string" ? [data.binding] : [];
+			if (!isTokenUsableFromRequest(req, data?.token, secrets)) throw new Error("BROWSER_BINDING_MISMATCH");
 			const token = await tokenService.tokenIsValid(data.token);
 			const code = token ? HTTP_CODES.OK : HTTP_CODES.UNAUTHORIZED;
 			this.setStatus(code);

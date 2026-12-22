@@ -67,11 +67,12 @@ class AuthentificationService {
             throw new AuthError_1.OtherError(constant_1.HTTP_CODES.BAD_REQUEST, "Code unique not valid");
         }
     }
-    async authenticate(info) {
+    /** browserBinding: for a user signing in from a browser, the hash of its binding secret */
+    async authenticate(info, browserBinding) {
         //public async authenticate(info: IUserCredential): Promise<{ code: number; data: string | IUserToken }> {
         const isUser = "userName" in info && "password" in info ? true : false;
         if (isUser)
-            return userList_services_1.UserListService.getInstance().authenticateUser(info);
+            return userList_services_1.UserListService.getInstance().authenticateUser(info, browserBinding);
         let infoFormatted = this._formatInfo(info);
         return appList_services_1.AppListService.getInstance().authenticateApplication(infoFormatted);
     }

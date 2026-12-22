@@ -132,15 +132,17 @@ test("a password change goes to the right account and opens a new session", asyn
 		assert.equal(password, "New-pass1");
 		return { code: 200, data: { token, userId, expieredToken: Math.floor(Date.now() / 1000) + 60, userInfo: { userName } } };
 	};
-	userList.authenticateAdmin = async (credentials) => makeSession("local-admin-id", "fresh-local-token", credentials);
-	userList.authenticateUserViaAuthPlateform = async (credentials) => makeSession("platform-user-id", "fresh-platform-token", credentials);
+	const bindingHashes = [];
+	userList.authenticateAdmin = async (credentials, binding) => (bindingHashes.push(binding), makeSession("local-admin-id", "fresh-local-token", credentials));
+	userList.authenticateUserViaAuthPlateform = async (credentials, binding) => (bindingHashes.push(binding), makeSession("platform-user-id", "fresh-platform-token", credentials));
 
 	const cookies = [];
-	const { AUTH_COOKIE_NAME } = require("../src/security/session.ts");
+	const bindingSecrets = [];
+	const { AUTH_COOKIE_NAME, BROWSER_BINDING_COOKIE_NAME, hashBrowserBinding } = require("../src/security/session.ts");
 	const req = request({ headers: { cookie: `${AUTH_COOKIE_NAME}=old-token` }, path: "/api/v1/update_user_password" });
 	req.secure = true;
 	req.get = () => undefined;
-	req.res = { cookie: (name, value) => cookies.push(value), clearCookie: () => undefined };
+	req.res = { cookie: (name, value) => (name === BROWSER_BINDING_COOKIE_NAME ? bindingSecrets : cookies).push(value), clearCookie: () => undefined };
 	const body = { oldPassword: "old", newPassword: "New-pass1" };
 
 	tokenService.tokenIsValid = async () => ({ userId: "platform-user-id", userInfo: { userName: "admin" }, profile: { profileId: "admin-profile" } });
@@ -152,6 +154,9 @@ test("a password change goes to the right account and opens a new session", asyn
 	assert.deepEqual(calls, ["platform", "local"]);
 	assert.deepEqual(revoked, [["invalidate", "old-token"], ["revoke", "old-token"]]);
 	assert.deepEqual(cookies, ["fresh-platform-token", "fresh-local-token"]);
+	// a browser gets each new session bound to it again
+	assert.equal(bindingSecrets.length, 2);
+	assert.deepEqual(bindingHashes, bindingSecrets.map(hashBrowserBinding));
 	assert.deepEqual(response, { code: 200, message: "Password updated successfully", sessionRenewed: true, userInfo: { userName: "admin" } });
 	assert.deepEqual(localResponse, response);
 

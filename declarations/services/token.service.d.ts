@@ -39,7 +39,7 @@ export declare class TokenService {
      * @return {*}  {Promise<any>}
      * @memberof TokenService
      */
-    generateTokenForAdmin(userNode: SpinalNode): Promise<any>;
+    generateTokenForAdmin(userNode: SpinalNode, browserBinding?: string): Promise<any>;
     /**
      * link a token to a context.
      *

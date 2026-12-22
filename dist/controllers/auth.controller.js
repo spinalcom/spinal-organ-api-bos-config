@@ -60,13 +60,15 @@ let AuthController = class AuthController extends tsoa_1.Controller {
     }
     async createSession(req, credential) {
         try {
-            const { code, data } = await serviceInstance.authenticate(credential);
+            // the session is bound to this browser: its token is refused without the binding cookie
+            const binding = (0, session_1.createBrowserBinding)();
+            const { code, data } = await serviceInstance.authenticate(credential, binding.hash);
             if (code !== constant_1.HTTP_CODES.OK || typeof data === "string" || !data?.token) {
                 this.setStatus(constant_1.HTTP_CODES.UNAUTHORIZED);
                 return { code: constant_1.HTTP_CODES.UNAUTHORIZED, message: "Invalid credentials" };
             }
             redisServiceInstance.set(data.token, data);
-            (0, session_1.setSessionCookie)(req, req.res, data.token, data.expieredToken);
+            (0, session_1.setSessionCookie)(req, req.res, data.token, data.expieredToken, binding.secret);
             this.setStatus(constant_1.HTTP_CODES.OK);
             return { code: constant_1.HTTP_CODES.OK, userInfo: data.userInfo };
         }
@@ -79,7 +81,8 @@ let AuthController = class AuthController extends tsoa_1.Controller {
         this.setHeader("Cache-Control", "no-store");
         try {
             const tokenInfo = await (0, authentication_1.checkAndGetTokenInfo)(req);
-            (0, session_1.setSessionCookie)(req, req.res, (0, utils_1.getToken)(req), tokenInfo.expieredToken);
+            const token = (0, utils_1.getToken)(req);
+            (0, session_1.setSessionCookie)(req, req.res, token, tokenInfo.expieredToken, (0, session_1.findBrowserBindingSecret)(token, (0, session_1.readCookies)(req, session_1.BROWSER_BINDING_COOKIE_NAME)));
             this.setStatus(constant_1.HTTP_CODES.OK);
             return { code: constant_1.HTTP_CODES.OK, data: { userInfo: tokenInfo.userInfo } };
         }
@@ -330,15 +333,17 @@ let AuthController = class AuthController extends tsoa_1.Controller {
             else {
                 await tokenService.invalidateTokenCache(oldToken);
             }
+            // a browser gets a session bound to it again; a client using a token, an unbound token
+            const binding = req.headers.origin || (0, session_1.getBrowserAuthToken)(req) ? (0, session_1.createBrowserBinding)() : undefined;
             const userList = services_1.UserListService.getInstance();
             const { code, data } = isLocalAdmin
-                ? await userList.authenticateAdmin(credentials)
-                : await userList.authenticateUserViaAuthPlateform(credentials);
+                ? await userList.authenticateAdmin(credentials, binding?.hash)
+                : await userList.authenticateUserViaAuthPlateform(credentials, binding?.hash);
             if (code !== constant_1.HTTP_CODES.OK || !data?.token || data.token === oldToken || !userId || data.userId !== userId || !data.userInfo) {
                 throw new Error(`no replacement session for the original account (${code})`);
             }
             await redisServiceInstance.set(data.token, data);
-            (0, session_1.setSessionCookie)(req, req.res, data.token, data.expieredToken);
+            (0, session_1.setSessionCookie)(req, req.res, data.token, data.expieredToken, binding?.secret);
             const session = { sessionRenewed: true, userInfo: data.userInfo };
             return req.headers.origin || (0, session_1.getBrowserAuthToken)(req) ? session : { ...session, token: data.token, expieredToken: data.expieredToken };
         }
@@ -348,8 +353,12 @@ let AuthController = class AuthController extends tsoa_1.Controller {
             return { sessionRenewed: false };
         }
     }
-    async tokenIsValid(data) {
+    async tokenIsValid(req, data) {
         try {
+            // a token bound to a browser: the portal server gives the binding secret it received
+            const secrets = typeof data?.binding === "string" ? [data.binding] : [];
+            if (!(0, session_1.isTokenUsableFromRequest)(req, data?.token, secrets))
+                throw new Error("BROWSER_BINDING_MISMATCH");
             const token = await tokenService.tokenIsValid(data.token);
             const code = token ? constant_1.HTTP_CODES.OK : constant_1.HTTP_CODES.UNAUTHORIZED;
             this.setStatus(code);
@@ -498,9 +507,10 @@ __decorate([
 __decorate([
     (0, tsoa_1.Security)(constant_1.SECURITY_NAME.all),
     (0, tsoa_1.Post)("/getTokenData"),
-    __param(0, (0, tsoa_1.Body)()),
+    __param(0, (0, tsoa_1.Request)()),
+    __param(1, (0, tsoa_1.Body)()),
     __metadata("design:type", Function),
-    __metadata("design:paramtypes", [Object]),
+    __metadata("design:paramtypes", [Object, Object]),
     __metadata("design:returntype", Promise)
 ], AuthController.prototype, "tokenIsValid", null);
 __decorate([

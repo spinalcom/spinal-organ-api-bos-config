@@ -134,6 +134,8 @@ class SpinalIOMiddleware {
         const token = (0, session_1.readCookie)({ headers: socket.handshake.headers }, session_1.AUTH_COOKIE_NAME) || auth?.token || header?.token;
         if (!token)
             throw new Error(constant_1.SECURITY_MESSAGES.INVALID_TOKEN);
+        if (!(0, session_1.isTokenUsableFromRequest)({ headers: socket.handshake.headers }, token))
+            throw new Error(constant_1.SECURITY_MESSAGES.INVALID_TOKEN);
         const tokenInfo = await services_1.TokenService.getInstance().tokenIsValid(token);
         if (!tokenInfo)
             throw new Error(constant_1.SECURITY_MESSAGES.INVALID_TOKEN);

@@ -59,8 +59,9 @@ export declare class AuthController extends Controller {
      * session cookie only; a non-browser client using a token gets it in the response.
      */
     private _openSessionAfterPasswordChange;
-    tokenIsValid(data: {
+    tokenIsValid(req: express.Request, data: {
         token: string;
+        binding?: string;
     }): Promise<{
         code: HTTP_CODES;
         data: IUserToken | IApplicationToken;

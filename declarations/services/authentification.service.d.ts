@@ -8,7 +8,8 @@ export declare class AuthentificationService {
     static getInstance(): AuthentificationService;
     init(): Promise<void>;
     consumeCodeUnique(code: string): Promise<any>;
-    authenticate(info: IUserCredential | IAppCredential | IOAuth2Credential): Promise<{
+    /** browserBinding: for a user signing in from a browser, the hash of its binding secret */
+    authenticate(info: IUserCredential | IAppCredential | IOAuth2Credential, browserBinding?: string): Promise<{
         code: number;
         data: string | IApplicationToken | IUserToken;
     }>;

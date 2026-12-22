@@ -26,9 +26,15 @@ import express = require("express");
 import { SpinalNode } from "spinal-env-viewer-graph-service";
 import { AppProfileService } from "../services/appProfile.service";
 import { APIService } from "../services/apis.service";
-import { getBrowserAuthToken } from "./session";
+import { getBrowserAuthToken, isTokenUsableFromRequest } from "./session";
 
+/** the token of the request; a token bound to a browser counts only when that browser sends it */
 export function getToken(request: express.Request): string {
+	const token = readRequestToken(request);
+	return isTokenUsableFromRequest(request, token) ? token : undefined;
+}
+
+function readRequestToken(request: express.Request): string {
 	const header = request.headers.authorization || request.headers.Authorization;
 	if (header) {
 		const [, token] = (<string>header).split(" ");
