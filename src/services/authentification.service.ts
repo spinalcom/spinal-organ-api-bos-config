@@ -22,8 +22,8 @@
  * <http://resources.spinalcom.com/licenses.pdf>.
  */
 
-import { IAdminAppProfile, IAdminCredential, IAdminUserProfile, IBosCredential, IJsonData, IUserCredential, IAppCredential, IUserToken, IOAuth2Credential, IApplicationToken } from "../interfaces";
-import axios from "axios";
+import { AuthPlatformOperation, IAdminAppProfile, IAdminCredential, IAdminUserProfile, IBosCredential, IJsonData, IUserCredential, IAppCredential, IUserToken, IOAuth2Credential, IApplicationToken } from "../interfaces";
+import axios, { AxiosRequestConfig } from "axios";
 import { SpinalContext } from "spinal-env-viewer-graph-service";
 import { configServiceInstance } from "./configFile.service";
 import { ADMIN_CREDENTIAL_CONTEXT_NAME, ADMIN_CREDENTIAL_CONTEXT_TYPE, BOS_CREDENTIAL_CONTEXT_NAME, BOS_CREDENTIAL_CONTEXT_TYPE, HTTP_CODES } from "../constant";
@@ -113,11 +113,11 @@ export class AuthentificationService {
 	 * @throws {Error} If any of the parameters are invalid or if the registration request fails.
 	 */
 	public async registerToAdmin(urlAdmin: string, clientId: string, clientSecret: string): Promise<IBosCredential> {
-		const url = this._platformSecretUrl(urlAdmin, false);
+		const url = this._platformSecretUrl(urlAdmin);
 		const encrypted = this._encryptClientSecret(clientSecret, url, clientId);
 		try {
 			const { data } = await axios.post<{ id?: string; name?: string; TokenBosAdmin?: string }>(
-				`${url}/register`, { clientId, clientSecret }, { timeout: 10_000, maxRedirects: 0 },
+				...this._platformSecretRequest(`${url}/register`, { clientId, clientSecret }),
 			);
 			if (typeof data?.id !== "string" || !data.id || typeof data.TokenBosAdmin !== "string" || !data.TokenBosAdmin) {
 				throw new OtherError(HTTP_CODES.BAD_GATEWAY, "Auth returned an invalid platform registration");
@@ -163,15 +163,29 @@ export class AuthentificationService {
 		return { ...credential, hasClientSecret: !!encryptedClientSecret };
 	}
 
-	private _platformSecretUrl(value: string, allowLoopback = (process.env.BOS_ALLOW_HTTP_LOOPBACK_AUTH ?? "true") === "true"): string {
+	private _platformSecretUrl(value: string): string {
+		const allowLoopback = (process.env.BOS_ALLOW_HTTP_LOOPBACK_AUTH ?? "true") === "true";
 		if (!URL.canParse(value)) throw new OtherError(HTTP_CODES.BAD_REQUEST, "Invalid Auth URL");
 		const url = new URL(value);
 		const httpLoopback = allowLoopback && url.protocol === "http:"
 			&& ["localhost", "127.0.0.1", "[::1]"].includes(url.hostname);
 		if ((url.protocol !== "https:" && !httpLoopback) || url.username || url.password || url.search || url.hash) {
-			throw new OtherError(HTTP_CODES.BAD_REQUEST, "Platform client secrets require HTTPS unless recovering an existing local platform with HTTP loopback enabled");
+			throw new OtherError(HTTP_CODES.BAD_REQUEST, "Platform client secrets require HTTPS, except for an Auth on this machine with HTTP loopback enabled");
 		}
 		return url.href.replace(/\/+$/, "");
+	}
+
+	/** The arguments of a POST that carries a client secret: over HTTP, it never leaves this machine. */
+	private _platformSecretRequest<T>(endpoint: string, body: T): [string, T, AxiosRequestConfig] {
+		const loopback = endpoint.startsWith("http://") ? new URL(endpoint) : undefined;
+		// Pin localhost to loopback instead of trusting DNS for plaintext credentials.
+		if (loopback?.hostname === "localhost") loopback.hostname = "127.0.0.1";
+		return [loopback?.href ?? endpoint, body, {
+			headers: { "Content-Type": "application/json" },
+			timeout: 10_000,
+			maxRedirects: 0,
+			...(loopback && { proxy: false as const }),
+		}];
 	}
 
 	private _encryptClientSecret(secret: string, url: string, clientId: string): string {
@@ -237,7 +251,7 @@ export class AuthentificationService {
 		}
 	}
 
-	public async verifyAuthPlatformRequest(token: string, operation: "sync" | "login-config"): Promise<boolean> {
+	public async verifyAuthPlatformRequest(token: string, operation: AuthPlatformOperation): Promise<boolean> {
 		try {
 			const { data } = await this.withPlatformToken((credential) => axios.post<{ valid: boolean }>(
 				`${credential.urlAdmin}/platforms/verifyBosRequest`,
@@ -319,15 +333,9 @@ export class AuthentificationService {
 		const usesSecret = "clientSecret" in body;
 		const base = usesSecret ? this._platformSecretUrl(url) : url.replace(/\/+$/, "");
 		const endpoint = `${base}/platforms/${usesSecret ? "renewPlatformToken" : "updatePlatformToken"}`;
-		const loopback = usesSecret && base.startsWith("http://") ? new URL(endpoint) : undefined;
-		// Pin localhost to loopback instead of trusting DNS for plaintext credentials.
-		if (loopback?.hostname === "localhost") loopback.hostname = "127.0.0.1";
-		const { data } = await axios.post<{ token?: string }>(loopback?.href ?? endpoint, body, {
-			headers: { "Content-Type": "application/json" },
-			timeout: 10_000,
-			maxRedirects: 0,
-			...(loopback && { proxy: false as const }),
-		}).catch((error: unknown) => {
+		const request: [string, typeof body, AxiosRequestConfig] = usesSecret ? this._platformSecretRequest(endpoint, body) :
+			[endpoint, body, { headers: { "Content-Type": "application/json" }, timeout: 10_000, maxRedirects: 0 }];
+		const { data } = await axios.post<{ token?: string }>(...request).catch((error: unknown) => {
 			if (!axios.isAxiosError(error)) throw error;
 			const rejected = error.response?.status === HTTP_CODES.UNAUTHORIZED;
 			throw new OtherError(

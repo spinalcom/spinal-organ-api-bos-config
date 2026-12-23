@@ -224,9 +224,9 @@ Pour la synchronisation et la configuration de connexion, Auth envoie au BOS un 
 `AuthPlatform` valable 60 secondes, limité à la plateforme destinataire et à une opération ; le BOS
 le valide auprès de son Auth enregistré.
 
-Une plateforme déjà enregistrée sur `http://localhost`, `http://127.0.0.1` ou `http://[::1]` peut
-récupérer son secret en HTTP local (`BOS_ALLOW_HTTP_LOOPBACK_AUTH`, activé par défaut, à mettre à
-`false` en production). Les nouveaux enregistrements exigent HTTPS.
+L'enregistrement auprès d'Auth et la récupération du secret exigent HTTPS, sauf si Auth tourne sur la
+même machine : `http://localhost`, `http://127.0.0.1` ou `http://[::1]` (`BOS_ALLOW_HTTP_LOOPBACK_AUTH`,
+activé par défaut, à mettre à `false` en production).
 
 ### Droit d'écriture par contexte (audit 7.1.4.2)
 

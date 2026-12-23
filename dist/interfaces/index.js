@@ -53,4 +53,5 @@ __exportStar(require("./IAuthToken"), exports);
 __exportStar(require("./IProfileData"), exports);
 __exportStar(require("./IUserInfo"), exports);
 __exportStar(require("./ISubApp"), exports);
+__exportStar(require("./IBuildingSummary"), exports);
 //# sourceMappingURL=index.js.map

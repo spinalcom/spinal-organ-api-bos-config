@@ -1,4 +1,4 @@
-import { IAdminCredential, IBosCredential, IUserCredential, IAppCredential, IUserToken, IOAuth2Credential, IApplicationToken } from "../interfaces";
+import { AuthPlatformOperation, IAdminCredential, IBosCredential, IUserCredential, IAppCredential, IUserToken, IOAuth2Credential, IApplicationToken } from "../interfaces";
 import axios from "axios";
 export declare class AuthentificationService {
     private static instance;
@@ -46,6 +46,8 @@ export declare class AuthentificationService {
     getBosToAdminCredential(): Promise<IBosCredential | undefined>;
     private _publicBosCredential;
     private _platformSecretUrl;
+    /** The arguments of a POST that carries a client secret: over HTTP, it never leaves this machine. */
+    private _platformSecretRequest;
     private _encryptClientSecret;
     private _readPlatformClientSecret;
     savePlatformClientSecret(clientSecret: string): Promise<IBosCredential>;
@@ -54,7 +56,7 @@ export declare class AuthentificationService {
     }) => Promise<T>, { invalidTokenIsPlatformToken }?: {
         invalidTokenIsPlatformToken?: boolean;
     }): Promise<T>;
-    verifyAuthPlatformRequest(token: string, operation: "sync" | "login-config"): Promise<boolean>;
+    verifyAuthPlatformRequest(token: string, operation: AuthPlatformOperation): Promise<boolean>;
     /**
      * Deletes the BOS and admin credential contexts from the configuration graph.
      *

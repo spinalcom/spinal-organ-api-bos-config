@@ -232,7 +232,6 @@ test("an existing HTTP localhost registration can recover by default unless expl
 
 	await assert.rejects(authenticationService.savePlatformClientSecret("replacement-secret"), /require HTTPS/);
 	delete process.env.BOS_ALLOW_HTTP_LOOPBACK_AUTH;
-	await assert.rejects(authenticationService.registerToAdmin("http://localhost:8066", "bos-client", "replacement-secret"), /require HTTPS/);
 	context.info.mod_attr("urlAdmin", "http://auth.example.test");
 	await assert.rejects(authenticationService.savePlatformClientSecret("replacement-secret"), /require HTTPS/);
 	assert.deepEqual(calls, []);
@@ -245,6 +244,44 @@ test("an existing HTTP localhost registration can recover by default unless expl
 	context.info.mod_attr("tokenBosToAdmin", "");
 	assert.equal(await authenticationService.withPlatformToken(async ({ tokenBosToAdmin }) => tokenBosToAdmin), "replacement-token");
 	assert.deepEqual(calls, ["/platforms/renewPlatformToken", "/platforms/renewPlatformToken"]);
+});
+
+test("a new registration over HTTP is accepted for an Auth of this machine only, unless disabled", async (t) => {
+	const { SpinalContext } = require("spinal-env-viewer-graph-service");
+	const { configServiceInstance } = require("../src/services/configFile.service.ts");
+	setKey(t, "BOS_TOKEN_SECRET", Buffer.alloc(32, 1));
+	const previous = process.env.BOS_ALLOW_HTTP_LOOPBACK_AUTH;
+	t.after(() => {
+		if (previous === undefined) delete process.env.BOS_ALLOW_HTTP_LOOPBACK_AUTH;
+		else process.env.BOS_ALLOW_HTTP_LOOPBACK_AUTH = previous;
+	});
+	const context = new SpinalContext("test-credentials");
+	t.mock.method(configServiceInstance, "getContext", async () => context);
+	const calls = [];
+	axios.post = async (url, body, config) => {
+		calls.push([url, config.proxy, config.maxRedirects]);
+		return { data: { id: "platform-id", TokenBosAdmin: "initial-token" } };
+	};
+	const register = (url) => authenticationService.registerToAdmin(url, "bos-client", "test-client-secret");
+
+	process.env.BOS_ALLOW_HTTP_LOOPBACK_AUTH = "false";
+	await assert.rejects(register("http://localhost:8066"), /require HTTPS/);
+	delete process.env.BOS_ALLOW_HTTP_LOOPBACK_AUTH;
+	for (const url of ["http://auth.example.test", "http://192.168.1.20:8066", "http://localhost.example.test", "http://localhost@auth.example.test"]) {
+		await assert.rejects(register(url), /require HTTPS/, url);
+	}
+	assert.deepEqual(calls, []);
+
+	const registered = await register("http://localhost:8066/");
+	assert.equal(registered.urlAdmin, "http://localhost:8066");
+	assert.equal(registered.hasClientSecret, true);
+	await register("http://127.0.0.1:8066");
+	await register("http://[::1]:8066");
+	assert.deepEqual(calls, [
+		["http://127.0.0.1:8066/register", false, 0],
+		["http://127.0.0.1:8066/register", false, 0],
+		["http://[::1]:8066/register", false, 0],
+	]);
 });
 
 test("only short-lived Auth request tokens can read the BOS login configuration", async (t) => {

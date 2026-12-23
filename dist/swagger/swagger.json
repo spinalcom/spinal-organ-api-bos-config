@@ -502,6 +502,81 @@
                 ],
                 "type": "number"
             },
+            "IBuildingIndicators": {
+                "properties": {
+                    "profileName": {
+                        "type": "string",
+                        "description": "name of the control-point profile holding the endpoints"
+                    },
+                    "endpoints": {
+                        "items": {
+                            "properties": {
+                                "unit": {
+                                    "type": "string"
+                                },
+                                "currentValue": {},
+                                "name": {
+                                    "type": "string"
+                                }
+                            },
+                            "required": [
+                                "name"
+                            ],
+                            "type": "object"
+                        },
+                        "type": "array"
+                    }
+                },
+                "required": [
+                    "profileName",
+                    "endpoints"
+                ],
+                "type": "object",
+                "additionalProperties": false
+            },
+            "IBuildingSummary": {
+                "description": "what a building portfolio platform (PAM) shows of this building",
+                "properties": {
+                    "name": {
+                        "type": "string"
+                    },
+                    "address": {
+                        "type": "string",
+                        "description": "empty when the digital twin does not have it"
+                    },
+                    "area": {
+                        "type": "number",
+                        "format": "double"
+                    },
+                    "floors": {
+                        "type": "number",
+                        "format": "double"
+                    },
+                    "indicators": {
+                        "items": {
+                            "$ref": "#/components/schemas/IBuildingIndicators"
+                        },
+                        "type": "array"
+                    },
+                    "portalUrls": {
+                        "items": {
+                            "type": "string"
+                        },
+                        "type": "array",
+                        "description": "the interfaces allowed to use this API (CORS_ALLOWED_ORIGINS)"
+                    }
+                },
+                "required": [
+                    "name",
+                    "address",
+                    "area",
+                    "floors",
+                    "indicators",
+                    "portalUrls"
+                ],
+                "type": "object",
+                "additionalProperties": false
+            },
             "WEBSOCKET_STATE": {
                 "enum": [
                     "running",
@@ -3604,6 +3679,48 @@
                 "security": [
                     {
                         "bearerAuth": []
+                    }
+                ],
+                "parameters": []
+            }
+        },
+        "/api/v1/building_summary": {
+            "get": {
+                "operationId": "GetBuildingSummary",
+                "responses": {
+                    "200": {
+                        "description": "Ok",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "anyOf": [
+                                        {
+                                            "$ref": "#/components/schemas/IBuildingSummary"
+                                        },
+                                        {
+                                            "properties": {
+                                                "message": {
+                                                    "type": "string"
+                                                }
+                                            },
+                                            "required": [
+                                                "message"
+                                            ],
+                                            "type": "object"
+                                        }
+                                    ]
+                                }
+                            }
+                        }
+                    }
+                },
+                "description": "The address, area, floors and indicators of the building, for a building portfolio platform (PAM).\nOnly accepts the one-minute authorization that the authentication platform signs for it.",
+                "tags": [
+                    "Building summary"
+                ],
+                "security": [
+                    {
+                        "all": []
                     }
                 ],
                 "parameters": []

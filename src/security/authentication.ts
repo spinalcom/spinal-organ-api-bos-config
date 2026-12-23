@@ -29,6 +29,7 @@ import { profileHasAccessToApi, getToken } from "./utils";
 import { AuthError, PasswordChangeRequiredError } from "./AuthError";
 import { AdminProfileService } from "../services/adminProfile.service";
 import { searchByName } from "../utils/findNodeBySearchKey";
+import type { AuthPlatformOperation } from "../interfaces";
 
 // routes still usable by an account that must change its password. The "all" routes (like
 // /session and /session/logout) are not checked either: the check only runs when tsoa protects
@@ -111,7 +112,7 @@ export async function checkAndGetTokenInfo(request: express.Request) {
 	return tokenInfo;
 }
 
-export async function checkIfItIsAuthPlateform(request: express.Request, operation: "sync" | "login-config"): Promise<boolean> {
+export async function checkIfItIsAuthPlateform(request: express.Request, operation: AuthPlatformOperation): Promise<boolean> {
 	const token = /^AuthPlatform ([A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+)$/i.exec(request.headers.authorization || "")?.[1];
 	if (!token || token.length > 2048) return false;
 	return AuthentificationService.getInstance().verifyAuthPlatformRequest(token, operation);

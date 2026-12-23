@@ -11,6 +11,8 @@ import { AppsController } from './controllers/apps.controller';
 // WARNING: This file was auto-generated with tsoa. Please do not modify it. Re-run tsoa to re-generate this file: https://github.com/lukeautry/tsoa
 import { AuthController } from './controllers/auth.controller';
 // WARNING: This file was auto-generated with tsoa. Please do not modify it. Re-run tsoa to re-generate this file: https://github.com/lukeautry/tsoa
+import { BuildingSummaryController } from './controllers/buildingSummary.controller';
+// WARNING: This file was auto-generated with tsoa. Please do not modify it. Re-run tsoa to re-generate this file: https://github.com/lukeautry/tsoa
 import { DigitaltwinController } from './controllers/digitalTwin.controller';
 // WARNING: This file was auto-generated with tsoa. Please do not modify it. Re-run tsoa to re-generate this file: https://github.com/lukeautry/tsoa
 import { HubSessionController } from './controllers/hubSession.controller';
@@ -220,6 +222,28 @@ const models: TsoaRoute.Models = {
     "HTTP_CODES": {
         "dataType": "refEnum",
         "enums": [200,201,202,400,401,403,404,409,410,500,502,429,302],
+    },
+    // WARNING: This file was auto-generated with tsoa. Please do not modify it. Re-run tsoa to re-generate this file: https://github.com/lukeautry/tsoa
+    "IBuildingIndicators": {
+        "dataType": "refObject",
+        "properties": {
+            "profileName": {"dataType":"string","required":true},
+            "endpoints": {"dataType":"array","array":{"dataType":"nestedObjectLiteral","nestedProperties":{"unit":{"dataType":"string"},"currentValue":{"dataType":"any"},"name":{"dataType":"string","required":true}}},"required":true},
+        },
+        "additionalProperties": false,
+    },
+    // WARNING: This file was auto-generated with tsoa. Please do not modify it. Re-run tsoa to re-generate this file: https://github.com/lukeautry/tsoa
+    "IBuildingSummary": {
+        "dataType": "refObject",
+        "properties": {
+            "name": {"dataType":"string","required":true},
+            "address": {"dataType":"string","required":true},
+            "area": {"dataType":"double","required":true},
+            "floors": {"dataType":"double","required":true},
+            "indicators": {"dataType":"array","array":{"dataType":"refObject","ref":"IBuildingIndicators"},"required":true},
+            "portalUrls": {"dataType":"array","array":{"dataType":"string"},"required":true},
+        },
+        "additionalProperties": false,
     },
     // WARNING: This file was auto-generated with tsoa. Please do not modify it. Re-run tsoa to re-generate this file: https://github.com/lukeautry/tsoa
     "WEBSOCKET_STATE": {
@@ -1768,6 +1792,32 @@ export function RegisterRoutes(app: express.Router) {
 
 
               const promise = controller.revokeToken.apply(controller, validatedArgs as any);
+              promiseHandler(controller, promise, response, undefined, next);
+            } catch (err) {
+                return next(err);
+            }
+        });
+        // WARNING: This file was auto-generated with tsoa. Please do not modify it. Re-run tsoa to re-generate this file: https://github.com/lukeautry/tsoa
+        app.get('/api/v1/building_summary',
+            authenticateMiddleware([{"all":[]}]),
+            ...(fetchMiddlewares<RequestHandler>(BuildingSummaryController)),
+            ...(fetchMiddlewares<RequestHandler>(BuildingSummaryController.prototype.getBuildingSummary)),
+
+            function BuildingSummaryController_getBuildingSummary(request: any, response: any, next: any) {
+            const args = {
+                    req: {"in":"request","name":"req","required":true,"dataType":"object"},
+            };
+
+            // WARNING: This file was auto-generated with tsoa. Please do not modify it. Re-run tsoa to re-generate this file: https://github.com/lukeautry/tsoa
+
+            let validatedArgs: any[] = [];
+            try {
+                validatedArgs = getValidatedArgs(args, request, response);
+
+                const controller = new BuildingSummaryController();
+
+
+              const promise = controller.getBuildingSummary.apply(controller, validatedArgs as any);
               promiseHandler(controller, promise, response, undefined, next);
             } catch (err) {
                 return next(err);

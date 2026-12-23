@@ -106,10 +106,10 @@ class AuthentificationService {
      * @throws {Error} If any of the parameters are invalid or if the registration request fails.
      */
     async registerToAdmin(urlAdmin, clientId, clientSecret) {
-        const url = this._platformSecretUrl(urlAdmin, false);
+        const url = this._platformSecretUrl(urlAdmin);
         const encrypted = this._encryptClientSecret(clientSecret, url, clientId);
         try {
-            const { data } = await axios_1.default.post(`${url}/register`, { clientId, clientSecret }, { timeout: 10_000, maxRedirects: 0 });
+            const { data } = await axios_1.default.post(...this._platformSecretRequest(`${url}/register`, { clientId, clientSecret }));
             if (typeof data?.id !== "string" || !data.id || typeof data.TokenBosAdmin !== "string" || !data.TokenBosAdmin) {
                 throw new AuthError_1.OtherError(constant_1.HTTP_CODES.BAD_GATEWAY, "Auth returned an invalid platform registration");
             }
@@ -154,16 +154,30 @@ class AuthentificationService {
     _publicBosCredential({ encryptedClientSecret, clientSecret, ...credential }) {
         return { ...credential, hasClientSecret: !!encryptedClientSecret };
     }
-    _platformSecretUrl(value, allowLoopback = (process.env.BOS_ALLOW_HTTP_LOOPBACK_AUTH ?? "true") === "true") {
+    _platformSecretUrl(value) {
+        const allowLoopback = (process.env.BOS_ALLOW_HTTP_LOOPBACK_AUTH ?? "true") === "true";
         if (!URL.canParse(value))
             throw new AuthError_1.OtherError(constant_1.HTTP_CODES.BAD_REQUEST, "Invalid Auth URL");
         const url = new URL(value);
         const httpLoopback = allowLoopback && url.protocol === "http:"
             && ["localhost", "127.0.0.1", "[::1]"].includes(url.hostname);
         if ((url.protocol !== "https:" && !httpLoopback) || url.username || url.password || url.search || url.hash) {
-            throw new AuthError_1.OtherError(constant_1.HTTP_CODES.BAD_REQUEST, "Platform client secrets require HTTPS unless recovering an existing local platform with HTTP loopback enabled");
+            throw new AuthError_1.OtherError(constant_1.HTTP_CODES.BAD_REQUEST, "Platform client secrets require HTTPS, except for an Auth on this machine with HTTP loopback enabled");
         }
         return url.href.replace(/\/+$/, "");
+    }
+    /** The arguments of a POST that carries a client secret: over HTTP, it never leaves this machine. */
+    _platformSecretRequest(endpoint, body) {
+        const loopback = endpoint.startsWith("http://") ? new URL(endpoint) : undefined;
+        // Pin localhost to loopback instead of trusting DNS for plaintext credentials.
+        if (loopback?.hostname === "localhost")
+            loopback.hostname = "127.0.0.1";
+        return [loopback?.href ?? endpoint, body, {
+                headers: { "Content-Type": "application/json" },
+                timeout: 10_000,
+                maxRedirects: 0,
+                ...(loopback && { proxy: false }),
+            }];
     }
     _encryptClientSecret(secret, url, clientId) {
         if (!clientId || !secret || Buffer.byteLength(secret) > 72) {
@@ -298,16 +312,9 @@ class AuthentificationService {
         const usesSecret = "clientSecret" in body;
         const base = usesSecret ? this._platformSecretUrl(url) : url.replace(/\/+$/, "");
         const endpoint = `${base}/platforms/${usesSecret ? "renewPlatformToken" : "updatePlatformToken"}`;
-        const loopback = usesSecret && base.startsWith("http://") ? new URL(endpoint) : undefined;
-        // Pin localhost to loopback instead of trusting DNS for plaintext credentials.
-        if (loopback?.hostname === "localhost")
-            loopback.hostname = "127.0.0.1";
-        const { data } = await axios_1.default.post(loopback?.href ?? endpoint, body, {
-            headers: { "Content-Type": "application/json" },
-            timeout: 10_000,
-            maxRedirects: 0,
-            ...(loopback && { proxy: false }),
-        }).catch((error) => {
+        const request = usesSecret ? this._platformSecretRequest(endpoint, body) :
+            [endpoint, body, { headers: { "Content-Type": "application/json" }, timeout: 10_000, maxRedirects: 0 }];
+        const { data } = await axios_1.default.post(...request).catch((error) => {
             if (!axios_1.default.isAxiosError(error))
                 throw error;
             const rejected = error.response?.status === constant_1.HTTP_CODES.UNAUTHORIZED;

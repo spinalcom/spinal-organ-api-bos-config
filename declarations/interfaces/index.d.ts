@@ -14,3 +14,4 @@ export * from './IAuthToken';
 export * from './IProfileData';
 export * from './IUserInfo';
 export * from './ISubApp';
+export * from './IBuildingSummary';
