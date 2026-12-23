@@ -24,7 +24,7 @@
 
 import { FileSystem, Model, spinalCore, File as SpinalFile } from "spinal-core-connectorjs";
 import { SpinalContext, SpinalGraph, SpinalGraphService, SpinalNode } from "spinal-env-viewer-graph-service";
-import { SpinalRelationLstPtr, SpinalRelationPtrLst, SpinalRelationRef } from "spinal-model-graph";
+import { ensureContextsLoaded, SpinalRelationLstPtr, SpinalRelationPtrLst, SpinalRelationRef } from "spinal-model-graph";
 import type { AnySpinalRelation } from "spinal-model-graph";
 import { IConfig, ISpinalAPIMiddleware } from "spinal-organ-api-server";
 import { EXCLUDES_TYPES, HTTP_CODES } from "../constant";
@@ -111,6 +111,9 @@ export default class SpinalAPIMiddleware implements ISpinalAPIMiddleware {
 		if (!node) node = await this._loadwithConnect(server_id);
 
 		if (node instanceof SpinalFile) return <any>node;
+		// a node of a converted hub loaded by its dynamic id: the contexts it is in, for belongsToContext below (nothing
+		// to do on a hub that was not converted)
+		if (node instanceof SpinalNode) await ensureContextsLoaded([node]);
 		const found = await this._nodeIsBelongUserContext(<SpinalNode>node, profileId);
 		if (!found) return Promise.reject({ code: HTTP_CODES.UNAUTHORIZED, message: "Unauthorized" });
 

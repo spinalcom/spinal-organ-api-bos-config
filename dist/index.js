@@ -28,6 +28,7 @@ require("dotenv").config({
     override: true,
     path: path.resolve(__dirname, "../.env"),
 });
+const spinal_model_graph_1 = require("spinal-model-graph");
 const spinal_core_connectorjs_type_1 = require("spinal-core-connectorjs_type");
 const configFile_service_1 = require("./services/configFile.service");
 const server_1 = require("./server");
@@ -43,8 +44,10 @@ const expressMiddleware_1 = require("./middlewares/expressMiddleware");
 const preload_config = require("../preload_config");
 const connect_opt = process.env.HUB_PORT ? `${process.env.HUB_PROTOCOL}://${process.env.USER_ID}:${process.env.USER_MDP}@${process.env.HUB_HOST}:${process.env.HUB_PORT}/` : `${process.env.HUB_PROTOCOL}://${process.env.USER_ID}:${process.env.USER_MDP}@${process.env.HUB_HOST}/`;
 const conn = spinal_core_connectorjs_type_1.spinalCore.connect(connect_opt);
-configFile_service_1.configServiceInstance
-    .init(conn)
+// what the hub keeps (its nodes as models of the hub when it was converted) before anything is loaded
+(0, spinal_model_graph_1.graphReady)(conn)
+    .catch((e) => console.error("graphReady:", e?.message || e))
+    .then(() => configFile_service_1.configServiceInstance.init(conn))
     .then(async () => {
     const app = await (0, server_1.initExpress)();
     const spinalAPIMiddleware = SpinalAPIMiddleware_1.default.getInstance();

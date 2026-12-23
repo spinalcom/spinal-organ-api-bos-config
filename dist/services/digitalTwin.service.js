@@ -24,6 +24,7 @@
  */
 Object.defineProperty(exports, "__esModule", { value: true });
 exports.DigitalTwinService = void 0;
+const graphSettle_1 = require("../utils/graphSettle");
 const spinal_env_viewer_graph_service_1 = require("spinal-env-viewer-graph-service");
 const configFile_service_1 = require("./configFile.service");
 const spinal_core_connectorjs_type_1 = require("spinal-core-connectorjs_type");
@@ -274,6 +275,7 @@ class DigitalTwinService {
             url: directoryPath,
         });
         await this.context.addChildInContext(node, constant_1.CONTEXT_TO_DIGITALTWIN_RELATION_NAME, constant_1.PTR_LST_TYPE, this.context);
+        await (0, graphSettle_1.confirmGraphChanges)("digital twin added");
         if (setAsDefault) {
             await this.setActualDigitalTwin(node.getId().get());
         }

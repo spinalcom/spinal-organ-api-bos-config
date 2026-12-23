@@ -22,6 +22,7 @@
  * <http://resources.spinalcom.com/licenses.pdf>.
  */
 
+import { confirmGraphChanges } from "../utils/graphSettle";
 import { API_ROUTES_CONTEXT_NAME, API_ROUTES_CONTEXT_TYPE, API_RELATION_NAME, API_ROUTE_TYPE, PTR_LST_TYPE } from "../constant";
 import { SpinalContext, SpinalGraphService, SpinalNode } from "spinal-env-viewer-graph-service";
 import { configServiceInstance } from "./configFile.service";
@@ -71,6 +72,7 @@ export class APIService {
 
 		return this.context!.addChildInContext(node, API_RELATION_NAME, PTR_LST_TYPE, this.context).then(async (result) => {
 			await AdminProfileService.getInstance().addApiToProfil(node);
+			await confirmGraphChanges("api route created");
 			return result;
 		});
 	}

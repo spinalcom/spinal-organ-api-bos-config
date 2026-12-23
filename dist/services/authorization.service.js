@@ -24,6 +24,7 @@
  */
 Object.defineProperty(exports, "__esModule", { value: true });
 exports.AuthorizationService = exports.authorizationInstance = void 0;
+const graphSettle_1 = require("../utils/graphSettle");
 const constant_1 = require("../constant");
 const spinal_env_viewer_graph_service_1 = require("spinal-env-viewer-graph-service");
 const spinal_core_connectorjs_type_1 = require("spinal-core-connectorjs_type");
@@ -87,12 +88,14 @@ class AuthorizationService {
             const app = await apps_service_1.AppService.getInstance().getApps(findNodeBySearchKey_1.searchById, appId);
             if (!app)
                 continue;
-            const childrenIds = profile.getChildrenIds();
-            const alreadyLinked = childrenIds.includes(app.getId().get());
+            // (not the synchronous getChildrenIds(): on a converted hub the ids of a large relation do not come with the node)
+            const linked = await profile.getChildren([constant_1.PROFILE_TO_AUTHORIZED_ADMIN_APP, constant_1.PROFILE_TO_AUTHORIZED_APP]);
+            const alreadyLinked = linked.some((child) => child.getId().get() === app.getId().get());
             if (!alreadyLinked) {
                 const relationName = app.getType().get() === constant_1.ADMIN_APP_TYPE ? constant_1.PROFILE_TO_AUTHORIZED_ADMIN_APP : constant_1.PROFILE_TO_AUTHORIZED_APP;
                 // add catch to avoid error
                 await profile.addChild(app, relationName, constant_1.PTR_LST_TYPE).catch(() => null);
+                await (0, graphSettle_1.confirmGraphChanges)("app authorized to a profile");
             }
             appsNodes.push(app);
         }

@@ -24,6 +24,7 @@
  */
 Object.defineProperty(exports, "__esModule", { value: true });
 exports.AppService = exports.AppsType = void 0;
+const graphSettle_1 = require("../utils/graphSettle");
 const spinal_env_viewer_graph_service_1 = require("spinal-env-viewer-graph-service");
 const constant_1 = require("../constant");
 const configFile_service_1 = require("./configFile.service");
@@ -74,6 +75,7 @@ class AppService {
         const node = spinal_env_viewer_graph_service_1.SpinalGraphService.getRealNode(appId);
         const _node = await groupNode.addChildInContext(node, constant_1.APP_RELATION_NAME, constant_1.PTR_LST_TYPE, this.context);
         await adminProfile_service_1.AdminProfileService.getInstance().addAdminAppToProfil(_node);
+        await (0, graphSettle_1.confirmGraphChanges)("admin app created");
         return _node;
     }
     /**
@@ -100,6 +102,7 @@ class AppService {
         const node = spinal_env_viewer_graph_service_1.SpinalGraphService.getRealNode(appId);
         const _node = await groupNode.addChildInContext(node, constant_1.APP_RELATION_NAME, constant_1.PTR_LST_TYPE, this.context);
         await adminProfile_service_1.AdminProfileService.getInstance().addAppToProfil(_node);
+        await (0, graphSettle_1.confirmGraphChanges)("building app created");
         return _node;
     }
     /**
@@ -127,6 +130,7 @@ class AppService {
         const node = spinal_env_viewer_graph_service_1.SpinalGraphService.getRealNode(appId);
         const _node = await appNode.addChildInContext(node, constant_1.SUB_APP_RELATION_NAME, constant_1.PTR_LST_TYPE, this.context);
         await adminProfile_service_1.AdminProfileService.getInstance().addSubAppToProfil(appNode, _node);
+        await (0, graphSettle_1.confirmGraphChanges)("sub app created");
         return _node;
     }
     /**

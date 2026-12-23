@@ -22,6 +22,7 @@
  * <http://resources.spinalcom.com/licenses.pdf>.
  */
 
+import { confirmGraphChanges } from "../utils/graphSettle";
 import { PTR_LST_TYPE, PROFILE_TO_AUTHORIZED_DIGITAL_TWIN_RELATION_NAME, PROFILE_TO_AUTHORIZED_APP, PROFILE_TO_AUTHORIZED_API, REF_TYPE, PROFILE_TO_AUTHORIZED_ADMIN_APP, PROFILE_TO_AUTHORIZED_SUB_APP, ADMIN_APP_TYPE } from "../constant";
 import { SpinalContext, SpinalGraph, SpinalNode } from "spinal-env-viewer-graph-service";
 import { Lst, Ptr } from "spinal-core-connectorjs_type";
@@ -95,12 +96,14 @@ export default class AuthorizationService {
 			const app = await AppService.getInstance().getApps(searchById, appId);
 			if (!app) continue;
 
-			const childrenIds = profile.getChildrenIds();
-			const alreadyLinked = childrenIds.includes(app.getId().get());
+			// (not the synchronous getChildrenIds(): on a converted hub the ids of a large relation do not come with the node)
+			const linked = await profile.getChildren([PROFILE_TO_AUTHORIZED_ADMIN_APP, PROFILE_TO_AUTHORIZED_APP]);
+			const alreadyLinked = linked.some((child) => child.getId().get() === app.getId().get());
 			if (!alreadyLinked) {
 				const relationName = app.getType().get() === ADMIN_APP_TYPE ? PROFILE_TO_AUTHORIZED_ADMIN_APP : PROFILE_TO_AUTHORIZED_APP;
 				// add catch to avoid error
 				await profile.addChild(app, relationName, PTR_LST_TYPE).catch(() => null);
+				await confirmGraphChanges("app authorized to a profile");
 			}
 
 			appsNodes.push(app);

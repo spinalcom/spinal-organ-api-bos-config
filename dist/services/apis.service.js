@@ -24,6 +24,7 @@
  */
 Object.defineProperty(exports, "__esModule", { value: true });
 exports.APIService = void 0;
+const graphSettle_1 = require("../utils/graphSettle");
 const constant_1 = require("../constant");
 const spinal_env_viewer_graph_service_1 = require("spinal-env-viewer-graph-service");
 const configFile_service_1 = require("./configFile.service");
@@ -63,6 +64,7 @@ class APIService {
         const node = spinal_env_viewer_graph_service_1.SpinalGraphService.getRealNode(routeId);
         return this.context.addChildInContext(node, constant_1.API_RELATION_NAME, constant_1.PTR_LST_TYPE, this.context).then(async (result) => {
             await adminProfile_service_1.AdminProfileService.getInstance().addApiToProfil(node);
+            await (0, graphSettle_1.confirmGraphChanges)("api route created");
             return result;
         });
     }

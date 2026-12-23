@@ -22,6 +22,7 @@
  * <http://resources.spinalcom.com/licenses.pdf>.
  */
 
+import { confirmGraphChanges } from "../utils/graphSettle";
 import { SpinalContext, SpinalGraph, SpinalNode } from "spinal-env-viewer-graph-service";
 import { configServiceInstance } from "./configFile.service";
 import { spinalCore, Ptr } from "spinal-core-connectorjs_type";
@@ -297,6 +298,7 @@ export class DigitalTwinService {
 			url: directoryPath,
 		});
 		await this.context!.addChildInContext(node, CONTEXT_TO_DIGITALTWIN_RELATION_NAME, PTR_LST_TYPE, this.context!);
+		await confirmGraphChanges("digital twin added");
 
 		if (setAsDefault) {
 			await this.setActualDigitalTwin(node.getId().get());

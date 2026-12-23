@@ -22,6 +22,7 @@
  * <http://resources.spinalcom.com/licenses.pdf>.
  */
 
+import { confirmGraphChanges } from "../utils/graphSettle";
 import { SpinalContext, SpinalGraphService, SpinalNode } from "spinal-env-viewer-graph-service";
 import { AVAILABLE_APPLICATIONS_CONTEXT_NAME, AVAILABLE_APPLICATIONS_CONTEXT_TYPE, PTR_LST_TYPE, CONTEXT_TO_APPS_GROUP, ADMIN_APPS_GROUP_NAME, ADMIN_APPS_GROUP_TYPE, APP_RELATION_NAME, ADMIN_APP_TYPE, BUILDING_APPS_GROUP_NAME, BUILDING_APPS_GROUP_TYPE, BUILDING_APP_TYPE, SUB_APP_RELATION_NAME, BUILDING_SUB_APP_TYPE } from "../constant";
 import { ISpinalApp } from "../interfaces";
@@ -82,6 +83,7 @@ export class AppService {
 		const node = SpinalGraphService.getRealNode(appId);
 		const _node = await groupNode.addChildInContext(node, APP_RELATION_NAME, PTR_LST_TYPE, this.context!);
 		await AdminProfileService.getInstance().addAdminAppToProfil(_node);
+		await confirmGraphChanges("admin app created");
 		return _node;
 	}
 
@@ -108,6 +110,7 @@ export class AppService {
 		const node = SpinalGraphService.getRealNode(appId);
 		const _node = await groupNode.addChildInContext(node, APP_RELATION_NAME, PTR_LST_TYPE, this.context!);
 		await AdminProfileService.getInstance().addAppToProfil(_node);
+		await confirmGraphChanges("building app created");
 		return _node;
 	}
 
@@ -136,6 +139,7 @@ export class AppService {
 		const node = SpinalGraphService.getRealNode(appId);
 		const _node = await appNode.addChildInContext(node, SUB_APP_RELATION_NAME, PTR_LST_TYPE, this.context!);
 		await AdminProfileService.getInstance().addSubAppToProfil(appNode, _node);
+		await confirmGraphChanges("sub app created");
 		return _node;
 	}
 

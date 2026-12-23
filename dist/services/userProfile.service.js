@@ -24,6 +24,7 @@
  */
 Object.defineProperty(exports, "__esModule", { value: true });
 exports.UserProfileService = void 0;
+const graphSettle_1 = require("../utils/graphSettle");
 const spinal_env_viewer_graph_service_1 = require("spinal-env-viewer-graph-service");
 const constant_1 = require("../constant");
 const authorization_service_1 = require("./authorization.service");
@@ -71,6 +72,7 @@ class UserProfileService {
         if (userProfile.contextIds)
             obj.contexts = await this.authorizeProfileToAccessContext(profileNode, userProfile.contextIds);
         await this.context.addChildInContext(profileNode, constant_1.CONTEXT_TO_USER_PROFILE_RELATION_NAME, constant_1.PTR_LST_TYPE, this.context);
+        await (0, graphSettle_1.confirmGraphChanges)("user profile created");
         return obj;
     }
     /**

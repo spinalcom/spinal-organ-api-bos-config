@@ -79,7 +79,7 @@
     "exec": "ts-node src/index.ts"
   },
   "spinalDependencies": {
-    "spinal-env-viewer-graph-service": "Spinal-Graph-Service",
+    "spinal-env-viewer-graph-service": "Spinal-Graph-Service#alpha",
     "spinal-env-viewer-plugin-control-endpoint-service": "spinal-env-viewer-plugin-control-endpoint-service",
     "spinal-env-viewer-plugin-documentation-service": "spinal-env-viewer-plugin-documentation-service",
     "spinal-env-viewer-plugin-excel-manager-service": "spinal-env-viewer-plugin-excel-manager-service",
@@ -88,10 +88,11 @@
     "spinal-lib-organ-monitoring": "spinal-lib-organ-monitoring#9dbdc7858f1c4c508bf521e2820cdc5f1e68b6c1",
     "spinal-model-timeseries": "spinal-model-timeseries#c2ad9301a653bedfd792996ddf21b37b2678453a",
     "spinal-organ-api-pubsub": "spinal-organ-api-pubsub",
-    "spinal-organ-api-server": "spinal-organ-api-server",
+    "spinal-organ-api-server": "spinal-organ-api-server#graph/alpha-main",
     "spinal-service-pubsub-logs": "spinal-service-pubsub-logs",
     "spinal-service-ticket": "spinal-service-ticket",
-    "spinal-core-connectorjs": "spinal-core-connectorjs#a3ff78bd306f2786cacb10383009367ac5543bb8"
+    "spinal-core-connectorjs": "spinal-core-connectorjs#alpha",
+    "spinal-model-graph": "spinal-model-graph#alpha"
   },
   "engines": {
     "node": ">=20.19"

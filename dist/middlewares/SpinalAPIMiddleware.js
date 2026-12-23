@@ -101,6 +101,10 @@ class SpinalAPIMiddleware {
             node = await this._loadwithConnect(server_id);
         if (node instanceof spinal_core_connectorjs_1.File)
             return node;
+        // a node of a converted hub loaded by its dynamic id: the contexts it is in, for belongsToContext below (nothing
+        // to do on a hub that was not converted)
+        if (node instanceof spinal_env_viewer_graph_service_1.SpinalNode)
+            await (0, spinal_model_graph_1.ensureContextsLoaded)([node]);
         const found = await this._nodeIsBelongUserContext(node, profileId);
         if (!found)
             return Promise.reject({ code: constant_1.HTTP_CODES.UNAUTHORIZED, message: "Unauthorized" });

@@ -22,6 +22,7 @@
  * <http://resources.spinalcom.com/licenses.pdf>.
  */
 
+import { confirmGraphChanges } from "../utils/graphSettle";
 import { SpinalGraphService, SpinalGraph, SpinalContext, SpinalNode } from "spinal-env-viewer-graph-service";
 import { USER_PROFILE_TYPE, PTR_LST_TYPE, CONTEXT_TO_USER_PROFILE_RELATION_NAME, USER_PROFILE_CONTEXT_NAME, USER_PROFILE_CONTEXT_TYPE, ADMIN_PROFILE_TYPE } from "../constant";
 import { IProfile, IProfileAuthEdit, IProfileAuthRes, IProfileRes } from "../interfaces";
@@ -80,6 +81,7 @@ export class UserProfileService {
 		if (userProfile.contextIds) obj.contexts = await this.authorizeProfileToAccessContext(profileNode, userProfile.contextIds);
 
 		await this.context!.addChildInContext(profileNode, CONTEXT_TO_USER_PROFILE_RELATION_NAME, PTR_LST_TYPE, this.context!);
+		await confirmGraphChanges("user profile created");
 
 		return obj;
 	}

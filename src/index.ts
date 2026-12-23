@@ -28,6 +28,7 @@ require("dotenv").config({
   override: true,
   path: path.resolve(__dirname, "../.env"),
 });
+import { graphReady } from "spinal-model-graph";
 import { spinalCore } from "spinal-core-connectorjs_type";
 import { configServiceInstance } from "./services/configFile.service";
 import { initExpress, initServer } from "./server";
@@ -46,8 +47,10 @@ const preload_config = require("../preload_config");
 const connect_opt = process.env.HUB_PORT ? `${process.env.HUB_PROTOCOL}://${process.env.USER_ID}:${process.env.USER_MDP}@${process.env.HUB_HOST}:${process.env.HUB_PORT}/` : `${process.env.HUB_PROTOCOL}://${process.env.USER_ID}:${process.env.USER_MDP}@${process.env.HUB_HOST}/`;
 const conn = spinalCore.connect(connect_opt);
 
-configServiceInstance
-  .init(conn)
+// what the hub keeps (its nodes as models of the hub when it was converted) before anything is loaded
+graphReady(conn)
+  .catch((e) => console.error("graphReady:", e?.message || e))
+  .then(() => configServiceInstance.init(conn))
   .then(async () => {
     const app = await initExpress();
 
