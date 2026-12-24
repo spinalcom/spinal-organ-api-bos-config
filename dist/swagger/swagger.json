@@ -3581,60 +3581,6 @@
                 "parameters": []
             }
         },
-        "/api/v1/createSession": {
-            "get": {
-                "operationId": "CreateSession",
-                "responses": {
-                    "200": {
-                        "description": "Ok",
-                        "content": {
-                            "application/json": {
-                                "schema": {
-                                    "anyOf": [
-                                        {
-                                            "properties": {
-                                                "username": {
-                                                    "type": "string"
-                                                },
-                                                "graphServerId": {
-                                                    "type": "number",
-                                                    "format": "double"
-                                                },
-                                                "sessionNumber": {
-                                                    "type": "number",
-                                                    "format": "double"
-                                                }
-                                            },
-                                            "type": "object"
-                                        },
-                                        {
-                                            "properties": {
-                                                "message": {
-                                                    "type": "string"
-                                                }
-                                            },
-                                            "required": [
-                                                "message"
-                                            ],
-                                            "type": "object"
-                                        }
-                                    ]
-                                }
-                            }
-                        }
-                    }
-                },
-                "tags": [
-                    "Hub session"
-                ],
-                "security": [
-                    {
-                        "bearerAuth": []
-                    }
-                ],
-                "parameters": []
-            }
-        },
         "/api/v1/user_profile/create_profile": {
             "post": {
                 "operationId": "CreateUserProfile",

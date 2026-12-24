@@ -14,7 +14,8 @@
     "prebuild": "npm run swagger",
     "dev": "concurrently \"nodemon\" \"nodemon -x tsoa spec-and-routes\"",
     "clean": "rm -rf dist declarations",
-    "swagger": "tsoa spec && tsoa routes"
+    "swagger": "tsoa spec && tsoa routes",
+    "test:no-hub-session": "node --test test/no-hub-session.test.js"
   },
   "dependencies": {
     "async-iterator-to-array": "0.0.1",

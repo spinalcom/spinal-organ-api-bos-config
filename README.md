@@ -82,4 +82,6 @@ npm run start
 pm2 start dist/index.js --name spinal-organ-api-bos-config-<SERVER_PORT>
 ```
 
+## Removed routes
 
+- `GET /api/v1/createSession` (removed on the alpha branch): it opened a hub session with the API's own hub account and gave its number to the caller. A request to it now answers like any unknown path (401 without a token, 404 with one). Browser organs that used it (viewer, spinaltwin opened without `?path=`) must be opened with `?path=`.
