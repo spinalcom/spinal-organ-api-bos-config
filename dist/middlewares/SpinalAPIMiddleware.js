@@ -50,8 +50,6 @@ class SpinalAPIMiddleware {
             path: process.env.CONFIG_DIRECTORY_PATH,
         },
         preload: {
-            workHoursStart: (0, parseTime_1.parseTimeOfDay)(process.env.WORK_HOURS_START, 8 * 60),
-            workHoursEnd: (0, parseTime_1.parseTimeOfDay)(process.env.WORK_HOURS_END, 19 * 60),
             idleDelay: (0, parseTime_1.parseDuration)(process.env.PRELOAD_IDLE_DELAY, 2000),
             batchSize: (0, parseTime_1.parseDuration)(process.env.PRELOAD_BATCH_SIZE, 20) || 20,
             batchDelay: (0, parseTime_1.parseDuration)(process.env.PRELOAD_BATCH_DELAY, 50),
