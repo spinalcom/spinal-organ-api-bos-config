@@ -91,7 +91,7 @@
     "spinal-lib-organ-monitoring": "spinal-lib-organ-monitoring#9dbdc7858f1c4c508bf521e2820cdc5f1e68b6c1",
     "spinal-model-timeseries": "spinal-model-timeseries#47f761c80502240f36e94467063d2dff3288a4d9",
     "spinal-organ-api-pubsub": "spinal-organ-api-pubsub",
-    "spinal-organ-api-server": "spinal-organ-api-server#graph/alpha-main",
+    "spinal-organ-api-server": "spinal-organ-api-server#feat/fast-pages",
     "spinal-service-pubsub-logs": "spinal-service-pubsub-logs",
     "spinal-service-ticket": "spinal-service-ticket",
     "spinal-core-connectorjs": "spinal-core-connectorjs#alpha",
