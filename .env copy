@@ -33,6 +33,9 @@ NODE_TLS_REJECT_UNAUTHORIZED=0
 
 
 RUN_STARTUP_TASK=0
+# 1: the building (floors, rooms, equipment, groups, positions) is loaded in memory in the background after the start
+# (needs RUN_STARTUP_TASK=1). About 600 MB for a building of 30,000 nodes.
+KEEP_BUILDING_IN_MEMORY=0
 PM2_INSTANCES=1
 PAM_CLIENT_ID=""
 
