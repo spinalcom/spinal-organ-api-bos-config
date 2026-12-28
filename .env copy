@@ -35,6 +35,7 @@ CORS_ALLOWED_ORIGINS="http://localhost:1234,https://wall.example.com" # comma-se
 PAM_CLIENT_ID=""                      # PAM client id | default the one registered in the hub
 ADMIN_LOGIN_MAX_ATTEMPTS=5            # failed admin logins before lockout | default 5
 ADMIN_LOGIN_LOCKOUT_MS=900000         # admin lockout duration in ms | default 15 min
+ADMIN_TOKEN_TTL_MINUTES=1440          # admin session duration in minutes, 1440 (24 h) at most | default 1440
 BOS_TOKEN_SECRET=""                   # token signing root: openssl rand -base64 32, same for every process of a graph, back it up outside the graph | empty = generated on first start
 # BOS_AUTH_SECRET_KEY=""              # only to migrate a client secret encrypted with the previous key: the existing value, never a new one
 BOS_ALLOW_HTTP_LOOPBACK_AUTH="true"   # false in production = refuse plain HTTP to a local Auth | default true
@@ -59,6 +60,13 @@ PRELOAD_BATCH_DELAY=50                # ms between batches | default 50
 MULTIPLE_ROUTE_IDS_LIMIT=1000         # max ids per multiple route | default 1000
 MULTIPLE_TIMESERIES_IDS_LIMIT=1000    # max ids per multiple timeseries route | default 1000
 # WRITE_SWAGGER_START=true            # debug : write swagger-spec.json at start
+
+# Uploads
+# Only these extensions are accepted (comma-separated). Empty = default list :
+# pdf,png,jpg,jpeg,heic,heif,gif,webp,bmp,tif,tiff,doc,xls,ppt,msg,docx,xlsx,pptx,odt,ods,odp,zip,txt,csv,json,dwg,dxf,ifc,rvt,mp4,mov
+# Keep json for the layouts of the analysis module, and image formats for the ticket photos.
+# html, svg, xml, js... stay refused even when listed here (audit 7.5.4.1).
+UPLOAD_ALLOWED_EXTENSIONS=""          # e.g. "pdf,png,jpg,jpeg,json" | default the list above
 
 # BIM files
 # BIM_FILE_LOCAL_PATH="../../nerve-center/memory/viewerForgeFiles" # serve from disk, fallback to hub proxy | default proxy only

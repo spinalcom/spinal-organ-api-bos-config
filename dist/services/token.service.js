@@ -26,7 +26,7 @@ var __importDefault = (this && this.__importDefault) || function (mod) {
     return (mod && mod.__esModule) ? mod : { "default": mod };
 };
 Object.defineProperty(exports, "__esModule", { value: true });
-exports.TokenService = exports.DEFAULT_ADMIN_TOKEN_TTL_MINUTES = void 0;
+exports.TokenService = exports.MAX_ADMIN_TOKEN_TTL_MINUTES = exports.DEFAULT_ADMIN_TOKEN_TTL_MINUTES = void 0;
 exports.getAdminTokenTtlMinutes = getAdminTokenTtlMinutes;
 const spinal_env_viewer_graph_service_1 = require("spinal-env-viewer-graph-service");
 const constant_1 = require("../constant");
@@ -45,12 +45,13 @@ const bosKeys_1 = require("../security/bosKeys");
 const platformClientSecret_1 = require("../security/platformClientSecret");
 const redisInstance = SpinalRedisMiddleware_1.default.getInstance();
 exports.DEFAULT_ADMIN_TOKEN_TTL_MINUTES = 24 * 60;
+exports.MAX_ADMIN_TOKEN_TTL_MINUTES = 24 * 60;
 const LEGACY_SIGNING_WINDOW_SECONDS = 24 * 60 * 60;
 function getAdminTokenTtlMinutes(value = process.env.ADMIN_TOKEN_TTL_MINUTES) {
     if (value === undefined || value.trim() === "")
         return exports.DEFAULT_ADMIN_TOKEN_TTL_MINUTES;
     const parsed = Number(value);
-    return Number.isSafeInteger(parsed) && parsed > 0 ? parsed : exports.DEFAULT_ADMIN_TOKEN_TTL_MINUTES;
+    return Number.isSafeInteger(parsed) && parsed > 0 ? Math.min(parsed, exports.MAX_ADMIN_TOKEN_TTL_MINUTES) : exports.DEFAULT_ADMIN_TOKEN_TTL_MINUTES;
 }
 class TokenService {
     static instance;
@@ -316,12 +317,14 @@ class TokenService {
             if (typeof decoded === "string" || typeof decoded.exp !== "number")
                 throw new AuthError_1.AuthError(constant_1.SECURITY_MESSAGES.INVALID_TOKEN);
             decoded.exp = Math.min(decoded.exp, legacy.validUntil);
-            if (!ignoreExpiration && decoded.exp <= Math.floor(Date.now() / 1000)) {
-                throw new jwt.TokenExpiredError("jwt expired", new Date(decoded.exp * 1000));
-            }
         }
-        if (typeof decoded === "string")
+        if (typeof decoded === "string" || typeof decoded.iat !== "number")
             throw new AuthError_1.AuthError(constant_1.SECURITY_MESSAGES.INVALID_TOKEN);
+        // the limit also applies to the longer tokens issued before it existed (audit 7.7.4.1)
+        decoded.exp = Math.min(decoded.exp ?? Infinity, decoded.iat + exports.MAX_ADMIN_TOKEN_TTL_MINUTES * 60);
+        if (!ignoreExpiration && decoded.exp <= Math.floor(Date.now() / 1000)) {
+            throw new jwt.TokenExpiredError("jwt expired", new Date(decoded.exp * 1000));
+        }
         return { ...decoded, token, createdToken: decoded.iat, expieredToken: decoded.exp };
     }
     async invalidateTokenCache(token) {

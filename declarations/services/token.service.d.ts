@@ -1,6 +1,7 @@
 import { SpinalContext, SpinalNode } from "spinal-env-viewer-graph-service";
 import { IApplicationToken, IUserToken } from "../interfaces";
 export declare const DEFAULT_ADMIN_TOKEN_TTL_MINUTES: number;
+export declare const MAX_ADMIN_TOKEN_TTL_MINUTES: number;
 export declare function getAdminTokenTtlMinutes(value?: string): number;
 export declare class TokenService {
     private static instance;

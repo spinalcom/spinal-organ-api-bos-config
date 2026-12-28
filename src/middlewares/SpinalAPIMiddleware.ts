@@ -38,6 +38,9 @@ import { authenticateMiddleware } from "./expressMiddleware";
 // a note or an attribute category is held by a node, at most a few levels up
 const MAX_HOLDER_DEPTH = 3;
 
+// from an object to its root folder, then to the sub-folders and files (documentation-service)
+const FILE_HOLDER_RELATIONS = ["hasFiles", "DirectoryhasDirectory", "DirectoryhasFiles"];
+
 function isSpinalRelation(model: unknown): model is AnySpinalRelation {
 	return model instanceof SpinalRelationRef || model instanceof SpinalRelationLstPtr || model instanceof SpinalRelationPtrLst;
 }
@@ -117,9 +120,10 @@ export default class SpinalAPIMiddleware implements ISpinalAPIMiddleware {
 		let node = FileSystem._objects[server_id];
 		if (!node) node = await this._loadwithConnect(server_id);
 
-		// a file model has no link back to the object holding it: it is never modified through its own id
+		// a file is in no context: it follows the objects holding it, and is never modified through its own id
 		if (node instanceof SpinalFile) {
-			if (mode === "write" && !(await this.isAdminProfile(profileId))) return Promise.reject({ code: HTTP_CODES.UNAUTHORIZED, message: "Unauthorized" });
+			const allowed = (mode === "read" && (await this._canReadFile(node, profileId))) || (await this.isAdminProfile(profileId));
+			if (!allowed) return Promise.reject({ code: HTTP_CODES.UNAUTHORIZED, message: "Unauthorized" });
 			return <any>node;
 		}
 		const found = await this._nodeIsBelongUserContext(<SpinalNode>node, profileId, mode);
@@ -223,6 +227,32 @@ export default class SpinalAPIMiddleware implements ISpinalAPIMiddleware {
 				resolve(model);
 			});
 		});
+	}
+
+	/** true when the profile can read an object holding the file, directly or through folders (audit 7.1.4.3) */
+	private async _canReadFile(file: SpinalFile, profileId: string): Promise<boolean> {
+		// a Set is also walked over what is added on the way, each node once: folders may hold each other
+		const toCheck = new Set<SpinalNode>(await this._getFileNodes(file));
+		for (const node of toCheck) {
+			if (await this._nodeIsBelongUserContext(node, profileId, "read")) return true;
+			for (const holder of await node.getParents(FILE_HOLDER_RELATIONS)) toCheck.add(holder);
+		}
+		return false;
+	}
+
+	/**
+	 * The graph nodes a file points to:
+	 * - directoryNode: its directory, written by the api-server when it lists the files of an object;
+	 * - node: its own node, in the format of documentation-service 1.6.3;
+	 * - spinalDocument: the document that version made from it.
+	 */
+	private async _getFileNodes(file: SpinalFile): Promise<SpinalNode[]> {
+		// an empty pointer is not loaded: the hub never answers it
+		const follow = async (ptr?: spinal.Ptr<any>): Promise<any> => (ptr?.data?.model || ptr?.data?.value ? ptr.load() : undefined);
+		const info = (<any>file)._info;
+		const document = await follow(info?.spinalDocument);
+		const nodes = await Promise.all([follow(info?.directoryNode), follow(info?.node), follow(document?._info?.node)]);
+		return nodes.filter((node) => node instanceof SpinalNode);
 	}
 
 	private async _nodeIsBelongUserContext(node: SpinalNode<any> | AnySpinalRelation, profileId: string, mode: AccessMode = "read", depth = 0): Promise<boolean> {

@@ -32,6 +32,15 @@ export default class SpinalAPIMiddleware implements ISpinalAPIMiddleware {
     setGraph(actualDigitalTwin?: SpinalNode): Promise<SpinalGraph<any>>;
     private _loadNewGraph;
     private _loadwithConnect;
+    /** true when the profile can read an object holding the file, directly or through folders (audit 7.1.4.3) */
+    private _canReadFile;
+    /**
+     * The graph nodes a file points to:
+     * - directoryNode: its directory, written by the api-server when it lists the files of an object;
+     * - node: its own node, in the format of documentation-service 1.6.3;
+     * - spinalDocument: the document that version made from it.
+     */
+    private _getFileNodes;
     private _nodeIsBelongUserContext;
     /** the profile's contexts it may modify; all of them for the admin profile */
     private _getWritableContexts;

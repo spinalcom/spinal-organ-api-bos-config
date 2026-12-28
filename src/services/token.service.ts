@@ -42,13 +42,14 @@ import { decryptGraphSecret, encryptGraphSecret } from "../security/platformClie
 const redisInstance = SpinalRedisMiddleware.getInstance();
 
 export const DEFAULT_ADMIN_TOKEN_TTL_MINUTES = 24 * 60;
+export const MAX_ADMIN_TOKEN_TTL_MINUTES = 24 * 60;
 const LEGACY_SIGNING_WINDOW_SECONDS = 24 * 60 * 60;
 
 export function getAdminTokenTtlMinutes(value = process.env.ADMIN_TOKEN_TTL_MINUTES): number {
 	if (value === undefined || value.trim() === "") return DEFAULT_ADMIN_TOKEN_TTL_MINUTES;
 
 	const parsed = Number(value);
-	return Number.isSafeInteger(parsed) && parsed > 0 ? parsed : DEFAULT_ADMIN_TOKEN_TTL_MINUTES;
+	return Number.isSafeInteger(parsed) && parsed > 0 ? Math.min(parsed, MAX_ADMIN_TOKEN_TTL_MINUTES) : DEFAULT_ADMIN_TOKEN_TTL_MINUTES;
 }
 
 export class TokenService {
@@ -339,11 +340,14 @@ export class TokenService {
 			// Keep recognizing legacy signatures after the cutoff so they cannot fall back to Auth's cache.
 			if (typeof decoded === "string" || typeof decoded.exp !== "number") throw new AuthError(SECURITY_MESSAGES.INVALID_TOKEN);
 			decoded.exp = Math.min(decoded.exp, legacy.validUntil);
-			if (!ignoreExpiration && decoded.exp <= Math.floor(Date.now() / 1000)) {
-				throw new jwt.TokenExpiredError("jwt expired", new Date(decoded.exp * 1000));
-			}
 		}
-		if (typeof decoded === "string") throw new AuthError(SECURITY_MESSAGES.INVALID_TOKEN);
+		if (typeof decoded === "string" || typeof decoded.iat !== "number") throw new AuthError(SECURITY_MESSAGES.INVALID_TOKEN);
+
+		// the limit also applies to the longer tokens issued before it existed (audit 7.7.4.1)
+		decoded.exp = Math.min(decoded.exp ?? Infinity, decoded.iat + MAX_ADMIN_TOKEN_TTL_MINUTES * 60);
+		if (!ignoreExpiration && decoded.exp <= Math.floor(Date.now() / 1000)) {
+			throw new jwt.TokenExpiredError("jwt expired", new Date(decoded.exp * 1000));
+		}
 		return { ...decoded, token, createdToken: decoded.iat, expieredToken: decoded.exp };
 	}
 

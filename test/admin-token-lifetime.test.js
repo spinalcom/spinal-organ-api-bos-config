@@ -28,9 +28,32 @@ test("admin tokens default to 24 hours", () => {
 	assert.equal(getAdminTokenTtlMinutes(), 24 * 60);
 });
 
-test("admin token duration accepts any positive safe integer without a ceiling", () => {
+test("admin token duration can be shortened but never exceeds 24 hours", () => {
+	process.env.ADMIN_TOKEN_TTL_MINUTES = "30";
+	assert.equal(getAdminTokenTtlMinutes(), 30);
 	process.env.ADMIN_TOKEN_TTL_MINUTES = "26280000";
-	assert.equal(getAdminTokenTtlMinutes(), 26280000);
+	assert.equal(getAdminTokenTtlMinutes(), 24 * 60);
+});
+
+test("a token issued for longer before the limit stops working after 24 hours", async (t) => {
+	configureRoot(t);
+	const start = 1_800_000_000_000;
+	let now = start;
+	t.mock.method(Date, "now", () => now);
+	const service = new TokenService();
+	service.context = new SpinalContext("test-tokens");
+	t.mock.method(RedisMiddleware.getInstance(), "set", async () => {});
+	const key = deriveBosKey("jwt-signing");
+
+	for (const options of [{ expiresIn: "50y" }, {}]) {
+		now = start;
+		const token = jwt.sign({ userId: "local-admin" }, key, options);
+		await service.addTokenToContext(token, {});
+		assert.equal((await service.tokenIsValid(token)).exp, start / 1000 + 24 * 60 * 60);
+		now = start + 24 * 60 * 60 * 1000;
+		await assert.rejects(service.tokenIsValid(token), AuthError);
+		await assert.rejects(service.verifyTokenForAdmin(token), { name: "TokenExpiredError" });
+	}
 });
 
 test("invalid admin token durations fall back to 24 hours", () => {
