@@ -151,6 +151,8 @@ test("every read-only route exists in spinal-organ-api-server", () => {
 			if (entry.isDirectory()) walk(full);
 			else if (entry.name.endsWith(".js")) {
 				for (const match of fs.readFileSync(full, "utf8").matchAll(/app\.(post|put|patch|delete)\(\s*['"`]([^'"`]+)/g)) declared.add(`${match[1].toUpperCase()} ${match[2]}`);
+				// app.use answers every method (download_file)
+				for (const match of fs.readFileSync(full, "utf8").matchAll(/app\.use\(\s*['"`]([^'"`]+)/g)) declared.add(`POST ${match[1]}`);
 			}
 		}
 	};

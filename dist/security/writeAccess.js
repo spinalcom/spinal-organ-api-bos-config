@@ -54,6 +54,7 @@ exports.READ_ONLY_ROUTES = [
     "POST /api/v1/geographicContext/viewInfo2",
     "POST /api/v1/node/:id/children",
     "POST /api/v1/node/:id/parents",
+    "POST /api/v1/node/:id/download_file",
     "POST /api/v1/node/attribute_list_multiple",
     "POST /api/v1/node/categoriesByName/read_multiple",
     "POST /api/v1/node/categoryByName/:categoryName/read_multiple",

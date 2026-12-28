@@ -31,7 +31,7 @@ const { Directory, File, FileSystem, Ptr } = require("spinal-core-connectorjs");
 const { SpinalContext, SpinalGraph, SpinalNode } = require("spinal-env-viewer-graph-service");
 const { SPINAL_RELATION_PTR_LST_TYPE } = require("spinal-model-graph");
 const { SpinalAPIMiddleware } = require("../src/middlewares/SpinalAPIMiddleware.ts");
-const { runWithAccess } = require("../src/security/writeAccess.ts");
+const { getAccessMode, runWithAccess } = require("../src/security/writeAccess.ts");
 
 const middleware = SpinalAPIMiddleware.getInstance();
 const PROFILE = "file-profile";
@@ -149,4 +149,10 @@ test("a file with no link to an object is given to the administrator only", { ti
 	const emptyPointer = new File("empty.pdf");
 	emptyPointer._info.add_attr({ node: new Ptr(0) });
 	await assert.rejects(read(emptyPointer), { code: 401 });
+});
+
+test("downloading is a read, with POST too: the portal downloads with POST", () => {
+	assert.equal(getAccessMode("POST", "/api/v1/node/42/download_file"), "read");
+	assert.equal(getAccessMode("POST", "/api/v1/node/42/upload_file"), "write");
+	assert.equal(getAccessMode("DELETE", "/api/v1/node/42/delete_file/43"), "write");
 });
