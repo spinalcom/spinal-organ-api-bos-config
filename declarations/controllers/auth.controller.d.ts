@@ -43,6 +43,12 @@ export declare class AuthController extends Controller {
     syncDataToAdmin(req: express.Request): Promise<{
         message: string;
     }>;
+    /** The authentication platform names the tokens it has just revoked, by SHA-256 fingerprint. */
+    receiveRevokedTokens(req: express.Request, data: {
+        hashes: string[];
+    }): Promise<{
+        message: string;
+    }>;
     getAuthCookieName(req: express.Request): Promise<{
         name: string;
         clientUrl: string;

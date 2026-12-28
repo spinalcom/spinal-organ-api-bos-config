@@ -17,4 +17,4 @@ export interface IBuildingSummary {
 }
 
 /** what the authentication platform may ask with a request it signs */
-export type AuthPlatformOperation = "sync" | "login-config" | "building-summary";
+export type AuthPlatformOperation = "sync" | "login-config" | "building-summary" | "token-revocation";

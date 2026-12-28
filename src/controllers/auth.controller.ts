@@ -35,6 +35,7 @@ import SpinalRedisMiddleware from "../middlewares/SpinalRedisMiddleware";
 import ADMIN_APPS = require("../defaultApps/adminApps.json");
 import { ADMIN_LOCKED_MESSAGE } from "../services/userList.services";
 
+const MAX_REVOKED_HASHES = 1000;
 const redisServiceInstance = SpinalRedisMiddleware.getInstance();
 const serviceInstance = AuthentificationService.getInstance();
 const tokenService = TokenService.getInstance();
@@ -267,6 +268,25 @@ export class AuthController extends Controller {
 			return { message: "updated" };
 		} catch (error: Error | any) {
 			this.setStatus(error.code || HTTP_CODES.INTERNAL_ERROR);
+			return { message: error.message };
+		}
+	}
+
+	/** The authentication platform names the tokens it has just revoked, by SHA-256 fingerprint. */
+	@Security(SECURITY_NAME.all)
+	@Put("/revoked_tokens")
+	public async receiveRevokedTokens(@Request() req: express.Request, @Body() data: { hashes: string[] }): Promise<{ message: string }> {
+		try {
+			if (!(await checkIfItIsAuthPlateform(req, "token-revocation"))) throw new AuthError(SECURITY_MESSAGES.UNAUTHORIZED);
+			const hashes = data?.hashes;
+			if (!Array.isArray(hashes) || hashes.length > MAX_REVOKED_HASHES || !hashes.every((hash) => typeof hash === "string" && /^[a-f0-9]{64}$/.test(hash))) {
+				throw new OtherError(HTTP_CODES.BAD_REQUEST, "Invalid token fingerprints");
+			}
+			await redisServiceInstance.revoke(hashes);
+			this.setStatus(HTTP_CODES.OK);
+			return { message: "revoked" };
+		} catch (error: any) {
+			this.setStatus(error instanceof AuthError || error instanceof OtherError ? error.code : HTTP_CODES.INTERNAL_ERROR);
 			return { message: error.message };
 		}
 	}

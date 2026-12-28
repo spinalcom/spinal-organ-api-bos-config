@@ -103,6 +103,7 @@ export declare class TokenService {
      * @memberof TokenService
      */
     verifyTokenForAdmin(token: string, ignoreExpiration?: boolean): Promise<any>;
+    /** the token is revoked: the cache cannot answer for it any more */
     invalidateTokenCache(token: string): Promise<void>;
     revokeToken(token: string): Promise<boolean>;
     revokeTokenInAuthPlatform(token: string): Promise<boolean>;

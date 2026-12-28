@@ -34,7 +34,7 @@ import { AuthentificationService } from "./authentification.service";
 import axios from "axios";
 import { randomUUID } from "crypto";
 import { configServiceInstance } from "./configFile.service";
-import SpinalRedisMiddleware from "../middlewares/SpinalRedisMiddleware";
+import SpinalRedisMiddleware, { hashToken } from "../middlewares/SpinalRedisMiddleware";
 import { AuthError } from "../security/AuthError";
 import { deriveBosKey } from "../security/bosKeys";
 import { decryptGraphSecret, encryptGraphSecret } from "../security/platformClientSecret";
@@ -351,9 +351,10 @@ export class TokenService {
 		return { ...decoded, token, createdToken: decoded.iat, expieredToken: decoded.exp };
 	}
 
+	/** the token is revoked: the cache cannot answer for it any more */
 	public async invalidateTokenCache(token: string): Promise<void> {
 		globalCache.delete(token);
-		await redisInstance.delete(token);
+		await redisInstance.revoke([hashToken(token)]);
 	}
 
 	public async revokeToken(token: string): Promise<boolean> {

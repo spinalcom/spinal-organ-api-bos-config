@@ -51,6 +51,7 @@ const session_1 = require("../security/session");
 const SpinalRedisMiddleware_1 = __importDefault(require("../middlewares/SpinalRedisMiddleware"));
 const ADMIN_APPS = require("../defaultApps/adminApps.json");
 const userList_services_1 = require("../services/userList.services");
+const MAX_REVOKED_HASHES = 1000;
 const redisServiceInstance = SpinalRedisMiddleware_1.default.getInstance();
 const serviceInstance = services_1.AuthentificationService.getInstance();
 const tokenService = services_1.TokenService.getInstance();
@@ -255,6 +256,24 @@ let AuthController = class AuthController extends tsoa_1.Controller {
         }
         catch (error) {
             this.setStatus(error.code || constant_1.HTTP_CODES.INTERNAL_ERROR);
+            return { message: error.message };
+        }
+    }
+    /** The authentication platform names the tokens it has just revoked, by SHA-256 fingerprint. */
+    async receiveRevokedTokens(req, data) {
+        try {
+            if (!(await (0, authentication_1.checkIfItIsAuthPlateform)(req, "token-revocation")))
+                throw new AuthError_1.AuthError(constant_1.SECURITY_MESSAGES.UNAUTHORIZED);
+            const hashes = data?.hashes;
+            if (!Array.isArray(hashes) || hashes.length > MAX_REVOKED_HASHES || !hashes.every((hash) => typeof hash === "string" && /^[a-f0-9]{64}$/.test(hash))) {
+                throw new AuthError_1.OtherError(constant_1.HTTP_CODES.BAD_REQUEST, "Invalid token fingerprints");
+            }
+            await redisServiceInstance.revoke(hashes);
+            this.setStatus(constant_1.HTTP_CODES.OK);
+            return { message: "revoked" };
+        }
+        catch (error) {
+            this.setStatus(error instanceof AuthError_1.AuthError || error instanceof AuthError_1.OtherError ? error.code : constant_1.HTTP_CODES.INTERNAL_ERROR);
             return { message: error.message };
         }
     }
@@ -487,6 +506,15 @@ __decorate([
     __metadata("design:paramtypes", [Object]),
     __metadata("design:returntype", Promise)
 ], AuthController.prototype, "syncDataToAdmin", null);
+__decorate([
+    (0, tsoa_1.Security)(constant_1.SECURITY_NAME.all),
+    (0, tsoa_1.Put)("/revoked_tokens"),
+    __param(0, (0, tsoa_1.Request)()),
+    __param(1, (0, tsoa_1.Body)()),
+    __metadata("design:type", Function),
+    __metadata("design:paramtypes", [Object, Object]),
+    __metadata("design:returntype", Promise)
+], AuthController.prototype, "receiveRevokedTokens", null);
 __decorate([
     (0, tsoa_1.Security)(constant_1.SECURITY_NAME.all),
     (0, tsoa_1.Get)("/get_bos_cookie_name"),

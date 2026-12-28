@@ -3460,6 +3460,62 @@
 				"parameters": []
 			}
 		},
+		"/api/v1/revoked_tokens": {
+			"put": {
+				"operationId": "ReceiveRevokedTokens",
+				"responses": {
+					"200": {
+						"description": "Ok",
+						"content": {
+							"application/json": {
+								"schema": {
+									"properties": {
+										"message": {
+											"type": "string"
+										}
+									},
+									"required": [
+										"message"
+									],
+									"type": "object"
+								}
+							}
+						}
+					}
+				},
+				"description": "The authentication platform names the tokens it has just revoked, by SHA-256 fingerprint.",
+				"tags": [
+					"Auth"
+				],
+				"security": [
+					{
+						"all": []
+					}
+				],
+				"parameters": [],
+				"requestBody": {
+					"required": true,
+					"content": {
+						"application/json": {
+							"schema": {
+								"properties": {
+									"hashes": {
+										"items": {
+											"type": "string"
+										},
+										"type": "array"
+									}
+								},
+								"required": [
+									"hashes"
+								],
+								"type": "object"
+							}
+						}
+					}
+				}
+			}
+		},
 		"/api/v1/get_bos_cookie_name": {
 			"get": {
 				"operationId": "GetAuthCookieName",
