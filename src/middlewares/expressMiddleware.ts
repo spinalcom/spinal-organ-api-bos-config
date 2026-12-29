@@ -273,9 +273,12 @@ export async function authenticateMiddleware(req: express.Request, res: express.
 }
 
 export function authenticateRequest(app: express.Application) {
-	app.all(/\/api\/v1\/*/, authenticateMiddleware);
-	app.all(/\/api\/v2\/*/, authenticateMiddleware);
-	app.all(/\/BIM\/file\/*/, authenticateMiddleware);
+	// Case-insensitive, like Express' own string routing: the spinal-organ-api-server handlers are
+	// registered as string routes (case sensitive routing is off), so /API/v1/... or /bim/file/...
+	// reach them. The guard must match the same casings, or it is bypassed (audit N1).
+	app.all(/\/api\/v1\//i, authenticateMiddleware);
+	app.all(/\/api\/v2\//i, authenticateMiddleware);
+	app.all(/\/BIM\/file\//i, authenticateMiddleware);
 }
 
 function isAdminRoute(apiRoute: string): boolean {
